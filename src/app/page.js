@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { MotionConfig } from "motion/react";
 import SidebarNav from "../components/insights/SidebarNav";
 import { SlidingTabPanel } from "../components/insights/SlidingSegmentedTabs";
@@ -126,6 +126,9 @@ export default function FootballInsightsDashboard() {
   const [liveSchedule, setLiveSchedule] = useState({ live: [], upcoming: [], recent: [] });
   const [clubContextMatch, setClubContextMatch] = useState(null);
   const [liveFactData, setLiveFactData] = useState(null);
+  const [archiveSelectedMatchId, setArchiveSelectedMatchId] = useState(null);
+  const [archiveMatchContext, setArchiveMatchContext] = useState(null);
+  const archiveContextCacheRef = useRef(new Map());
 
   const currentPhase = getMatchdayPhase(countdownSeconds);
 
@@ -134,6 +137,8 @@ export default function FootballInsightsDashboard() {
     setSelectedClubIdState(validId);
     setSelectedPlayer(null);
     setClubContextMatch(null);
+    setArchiveSelectedMatchId(null);
+    setArchiveMatchContext(null);
     if (validId === "364") {
       setSelectedMatchId(MATCH_LIBRARY[0].id);
     } else {
@@ -225,6 +230,50 @@ export default function FootballInsightsDashboard() {
       cancelled = true;
     };
   }, [selectedClubId]);
+
+  // Determine the active archived match (most recent played fixture by default)
+  const latestRecentArchiveId = (() => {
+    const rec = liveSchedule.recent || [];
+    if (rec.length === 0) return null;
+    const sorted = [...rec].sort(
+      (a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime()
+    );
+    return sorted[0]?.id || null;
+  })();
+
+  const effectiveArchiveMatchId = archiveSelectedMatchId || latestRecentArchiveId;
+
+  // Fetch per-match ESPN telemetry for the selected archived match (cached per club+event)
+  useEffect(() => {
+    if (activeTab !== "match-archives" && activeTab !== "time-machine") return;
+    if (!effectiveArchiveMatchId || !String(effectiveArchiveMatchId).startsWith("espn-")) return;
+
+    const cacheKey = `${selectedClubId}:${effectiveArchiveMatchId}`;
+    const cached = archiveContextCacheRef.current.get(cacheKey);
+    if (cached) {
+      Promise.resolve(cached).then((data) => setArchiveMatchContext(data));
+      return;
+    }
+
+    let cancelled = false;
+    fetch(
+      `/api/club-context?teamId=${encodeURIComponent(selectedClubId)}&eventId=${encodeURIComponent(
+        effectiveArchiveMatchId
+      )}`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data && !data.error) {
+          archiveContextCacheRef.current.set(cacheKey, data);
+          setArchiveMatchContext(data);
+        }
+      })
+      .catch((err) => console.error("Error fetching archived match context:", err));
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, selectedClubId, effectiveArchiveMatchId]);
 
   // Pre-match countdown ticker
   useEffect(() => {
@@ -670,19 +719,47 @@ export default function FootballInsightsDashboard() {
           )}
 
           {/* ═══ TAB 4: MATCH ARCHIVES ═══ */}
-          {(activeTab === "match-archives" || activeTab === "time-machine") && (
-            <div className="space-y-6">
-              <PostMatchTacticalArchive
-                match={activeMatch}
-                selectedClub={selectedClub}
-              />
-              <TimeMachineView
-                selectedClub={selectedClub}
-                recentMatches={liveSchedule.recent}
-                activeMatch={activeMatch}
-              />
-            </div>
-          )}
+          {(activeTab === "match-archives" || activeTab === "time-machine") && (() => {
+            const syncedArchiveContext =
+              archiveMatchContext &&
+              String(archiveMatchContext.teamId) === String(selectedClubId) &&
+              (!effectiveArchiveMatchId ||
+                archiveMatchContext.id === effectiveArchiveMatchId)
+                ? archiveMatchContext
+                : null;
+            const isLoadingArchiveContext = Boolean(
+              effectiveArchiveMatchId &&
+                String(effectiveArchiveMatchId).startsWith("espn-") &&
+                !syncedArchiveContext
+            );
+
+            return (
+              <div className="space-y-6">
+                <PostMatchTacticalArchive
+                  match={syncedArchiveContext || activeMatch}
+                  selectedClub={selectedClub}
+                  isLoading={isLoadingArchiveContext}
+                />
+                <TimeMachineView
+                  selectedClub={selectedClub}
+                  recentMatches={liveSchedule.recent}
+                  activeMatch={activeMatch}
+                  selectedArchiveMatchId={effectiveArchiveMatchId}
+                  onSelectArchiveMatch={(id) => setArchiveSelectedMatchId(id)}
+                  archiveMatchContext={syncedArchiveContext}
+                  isLoadingContext={isLoadingArchiveContext}
+                  onOpenInMatchCentre={(matchId) => {
+                    setSelectedMatchId(matchId);
+                    setSelectedPlayer(null);
+                    setActiveTab("boot-room");
+                    if (typeof window !== "undefined") {
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                  }}
+                />
+              </div>
+            );
+          })()}
 
           {/* ═══ TAB 5: TRANSFER SCOUT ═══ */}
           {activeTab === "transfer-scout" && (

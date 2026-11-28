@@ -199,10 +199,14 @@ export default function TimeMachineView({
   selectedClub,
   recentMatches = [],
   activeMatch,
+  selectedArchiveMatchId = null,
+  onSelectArchiveMatch = null,
+  archiveMatchContext = null,
+  isLoadingContext = false,
+  onOpenInMatchCentre = null,
 }) {
   const clubName = selectedClub?.name || activeMatch?.clubName || "Liverpool";
   const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "LIV";
-  const isLfc = String(selectedClub?.id || "364") === "364";
 
   const archiveMatches = React.useMemo(() => {
     const xi = activeMatch?.startingXI || [];
@@ -237,6 +241,7 @@ export default function TimeMachineView({
       const compLabel = rm.competition || "Premier League";
       return {
         id: rm.id || `archive-${idx}`,
+        isLiveEvent: String(rm.id || "").startsWith("espn-"),
         title: `${clubName} ${isHome ? "vs" : "at"} ${rm.opponent}`,
         opponent: rm.opponent,
         opponentId: rm.opponentId || null,
@@ -310,11 +315,92 @@ export default function TimeMachineView({
     selectedClub,
   ]);
 
-  const [selectedMatchId, setSelectedMatchId] = useState(null);
-  const selectedMatch =
-    archiveMatches.find((m) => m.id === selectedMatchId) ||
+  const [localSelectedMatchId, setLocalSelectedMatchId] = useState(null);
+  const activeSelectedId = selectedArchiveMatchId || localSelectedMatchId;
+  const handleSelectMatch = (id) => {
+    setLocalSelectedMatchId(id);
+    if (onSelectArchiveMatch) onSelectArchiveMatch(id);
+  };
+
+  const baseSelectedMatch =
+    archiveMatches.find((m) => m.id === activeSelectedId) ||
     archiveMatches[0] ||
     HISTORIC_MATCHES[0];
+
+  // Hydrate the selected archived match with real per-match ESPN telemetry when loaded
+  const hasHydratedContext = Boolean(
+    archiveMatchContext &&
+      baseSelectedMatch &&
+      archiveMatchContext.id === baseSelectedMatch.id
+  );
+
+  const selectedMatch = React.useMemo(() => {
+    if (!hasHydratedContext || !archiveMatchContext) return baseSelectedMatch;
+
+    const isClubHome =
+      baseSelectedMatch.isHome ??
+      archiveMatchContext.homeTeam?.toLowerCase() === clubName.toLowerCase();
+    const realPossession = archiveMatchContext.liveStats?.possession
+      ? isClubHome
+        ? archiveMatchContext.liveStats.possession[0]
+        : archiveMatchContext.liveStats.possession[1]
+      : baseSelectedMatch.possession;
+    const realShotsSelf = archiveMatchContext.liveStats?.shots
+      ? isClubHome
+        ? archiveMatchContext.liveStats.shots[0]
+        : archiveMatchContext.liveStats.shots[1]
+      : null;
+    const realShotsOpp = archiveMatchContext.liveStats?.shots
+      ? isClubHome
+        ? archiveMatchContext.liveStats.shots[1]
+        : archiveMatchContext.liveStats.shots[0]
+      : null;
+    const realSotSelf = archiveMatchContext.liveStats?.shotsOnTarget
+      ? isClubHome
+        ? archiveMatchContext.liveStats.shotsOnTarget[0]
+        : archiveMatchContext.liveStats.shotsOnTarget[1]
+      : null;
+    const realSotOpp = archiveMatchContext.liveStats?.shotsOnTarget
+      ? isClubHome
+        ? archiveMatchContext.liveStats.shotsOnTarget[1]
+        : archiveMatchContext.liveStats.shotsOnTarget[0]
+      : null;
+    const realTopPerformers =
+      archiveMatchContext.topPerformers?.length > 0
+        ? archiveMatchContext.topPerformers
+        : baseSelectedMatch.topPerformers;
+    const realScorers = isClubHome
+      ? archiveMatchContext.homeScorers || []
+      : archiveMatchContext.awayScorers || [];
+    const oppScorers = isClubHome
+      ? archiveMatchContext.awayScorers || []
+      : archiveMatchContext.homeScorers || [];
+
+    return {
+      ...baseSelectedMatch,
+      teamXg:
+        typeof archiveMatchContext.metrics?.teamXg === "number"
+          ? archiveMatchContext.metrics.teamXg
+          : baseSelectedMatch.teamXg,
+      opponentXg:
+        typeof archiveMatchContext.metrics?.opponentXg === "number"
+          ? archiveMatchContext.metrics.opponentXg
+          : baseSelectedMatch.opponentXg,
+      ppda:
+        typeof archiveMatchContext.metrics?.ppda === "number"
+          ? archiveMatchContext.metrics.ppda
+          : baseSelectedMatch.ppda,
+      possession: realPossession,
+      shotsSelf: realShotsSelf,
+      shotsOpp: realShotsOpp,
+      sotSelf: realSotSelf,
+      sotOpp: realSotOpp,
+      clubScorers: realScorers,
+      oppScorers,
+      mvp: archiveMatchContext.mvp || realTopPerformers[0]?.name || baseSelectedMatch.mvp,
+      topPerformers: realTopPerformers,
+    };
+  }, [baseSelectedMatch, hasHydratedContext, archiveMatchContext, clubName]);
 
   const getOutcomeStyles = (outcome) => {
     if (outcome === "L") {
@@ -351,17 +437,28 @@ export default function TimeMachineView({
           {archiveMatches.map((match) => {
             const isSelected = selectedMatch.id === match.id;
             const style = getOutcomeStyles(match.outcome || "W");
+            const canOpenInMatchCentre = Boolean(
+              match.isLiveEvent && onOpenInMatchCentre
+            );
+
             return (
-              <button
-                type="button"
+              <div
+                role="button"
+                tabIndex={0}
                 key={match.id}
-                onClick={() => setSelectedMatchId(match.id)}
+                onClick={() => handleSelectMatch(match.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleSelectMatch(match.id);
+                  }
+                }}
                 aria-pressed={isSelected}
-                className={`text-left p-5 rounded-[24px] transition-all cursor-pointer flex flex-col justify-between border border-l-2 ${
+                className={`text-left p-5 rounded-[24px] transition-all cursor-pointer flex flex-col justify-between border border-l-2 outline-none focus-visible:ring-2 focus-visible:ring-[#D2F865]/60 ${
                   style.accent
                 } ${
                   isSelected
-                    ? "glass-crimson-card"
+                    ? "glass-crimson-card ring-1 ring-[#D2F865]/30"
                     : "glass-card hover:border-white/15"
                 }`}
               >
@@ -419,33 +516,105 @@ export default function TimeMachineView({
                   </p>
                 </div>
 
-                <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between text-xs">
-                  <span className="font-mono text-[#8A8D96] tabular-nums">
-                    {clubShort} xG {match.teamXg.toFixed(2)}
+                <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    {isSelected ? (
+                      <>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D2F865]" />
+                        <span className="text-[#D2F865] font-semibold">Viewing</span>
+                      </>
+                    ) : (
+                      <span className="text-[#8A8D96]">
+                        {clubShort} xG {match.teamXg.toFixed(2)}
+                      </span>
+                    )}
                   </span>
-                  <span className="text-white/90 font-medium flex items-center gap-1">
-                    Inspect <ArrowUpRight className="w-3.5 h-3.5 text-[#D2F865]" />
-                  </span>
+
+                  {canOpenInMatchCentre ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenInMatchCentre(match.id);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 -mr-1.5 rounded-lg text-white/90 hover:text-[#D2F865] hover:bg-white/[0.06] font-medium transition-colors cursor-pointer"
+                    >
+                      Open in Match Centre
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#D2F865]" />
+                    </button>
+                  ) : (
+                    <span className="text-[#8A8D96] font-medium">
+                      {isSelected ? "Active" : "Select"}
+                    </span>
+                  )}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
 
         {/* Tactical Reconstruction Card */}
         <div className="glass-card p-6 space-y-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-white">
-              Tactical Reconstruction · {selectedMatch.title}
-            </h3>
-            <span className="text-xs text-[#D2F865] font-medium">
-              MOTM: {selectedMatch.mvp}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h3 className="font-display text-base font-semibold text-white">
+                Tactical Reconstruction · {selectedMatch.title}
+              </h3>
+              {isLoadingContext && (
+                <span className="text-[11px] text-[#8A8D96] animate-pulse">
+                  Loading match telemetry…
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-[#D2F865] font-medium">
+                MOTM: {selectedMatch.mvp}
+              </span>
+              {selectedMatch.isLiveEvent && onOpenInMatchCentre && (
+                <button
+                  type="button"
+                  onClick={() => onOpenInMatchCentre(selectedMatch.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-medium text-white hover:text-[#D2F865] transition-colors cursor-pointer"
+                >
+                  Open in Match Centre
+                  <ArrowUpRight className="w-3.5 h-3.5 text-[#D2F865]" />
+                </button>
+              )}
+            </div>
           </div>
 
           <p className="text-sm text-[#B7BAC3] leading-relaxed">
             {selectedMatch.summary}
           </p>
+
+          {(selectedMatch.clubScorers?.length > 0 || selectedMatch.oppScorers?.length > 0) && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pt-1 border-t border-white/[0.06]">
+              {selectedMatch.clubScorers?.length > 0 && (
+                <div className="text-white/90">
+                  <span className="text-[#8A8D96] mr-1.5">{clubShort} Goals:</span>
+                  {selectedMatch.clubScorers.map((s, i) => (
+                    <span key={`${s.player}-${i}`} className="font-medium">
+                      {s.player}{" "}
+                      <span className="font-mono text-[#D2F865] tabular-nums">{s.min}</span>
+                      {i < selectedMatch.clubScorers.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {selectedMatch.oppScorers?.length > 0 && (
+                <div className="text-white/75">
+                  <span className="text-[#8A8D96] mr-1.5">{selectedMatch.opponent}:</span>
+                  {selectedMatch.oppScorers.map((s, i) => (
+                    <span key={`${s.player}-${i}`}>
+                      {s.player}{" "}
+                      <span className="font-mono text-white/55 tabular-nums">{s.min}</span>
+                      {i < selectedMatch.oppScorers.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="space-y-4 pt-1">
             <div>
@@ -494,6 +663,16 @@ export default function TimeMachineView({
                 />
               </div>
             </div>
+
+            {selectedMatch.shotsSelf !== null && selectedMatch.shotsSelf !== undefined && (
+              <div className="flex items-center justify-between text-xs pt-2 border-t border-white/[0.06] text-[#8A8D96]">
+                <span>Total Shots (On Target)</span>
+                <span className="font-mono text-white tabular-nums">
+                  {clubShort} {selectedMatch.shotsSelf} ({selectedMatch.sotSelf ?? 0}) –{" "}
+                  {selectedMatch.shotsOpp} ({selectedMatch.sotOpp ?? 0}) {selectedMatch.opponent}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>

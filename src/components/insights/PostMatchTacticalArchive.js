@@ -3,12 +3,19 @@
 import React, { useState } from "react";
 import { SlidingSegmentedTabs } from "./SlidingSegmentedTabs";
 
-export default function PostMatchTacticalArchive({ match, selectedClub }) {
-  const [activeShot, setActiveShot] = useState(null);
+export default function PostMatchTacticalArchive({
+  match,
+  selectedClub,
+  isLoading = false,
+}) {
+  const [activeShotId, setActiveShotId] = useState(null);
   const [filterOutcome, setFilterOutcome] = useState("all");
 
   const clubName =
     selectedClub?.name || match?.clubName || match?.homeTeam || "Club";
+  const matchContextLabel = match?.title
+    ? `${match.title}${match.score ? ` (${match.score})` : ""}`
+    : null;
   const strikerName =
     match?.startingXI?.[9]?.name || selectedClub?.captain || "Centre Forward";
   const playmakerName = match?.startingXI?.[7]?.name || "Playmaker";
@@ -87,7 +94,10 @@ export default function PostMatchTacticalArchive({ match, selectedClub }) {
       ? shots
       : shots.filter((s) => s.outcome === filterOutcome);
 
-  const selectedShot = activeShot || filteredShots[0] || shots[0];
+  const selectedShot =
+    filteredShots.find((s) => s.id === activeShotId) ||
+    filteredShots[0] ||
+    shots[0];
   const totalXg = shots.reduce((acc, s) => acc + (s.xG || 0), 0);
   const totalGoals = shots.filter((s) => s.outcome === "goal").length;
 
@@ -95,9 +105,21 @@ export default function PostMatchTacticalArchive({ match, selectedClub }) {
     <section className="glass-card-deep p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]">
         <div>
-          <h2 className="font-display text-base sm:text-lg font-semibold text-white tracking-tight">
-            {clubName} Post-Match Shot &amp; xG Map
-          </h2>
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="font-display text-base sm:text-lg font-semibold text-white tracking-tight">
+              {clubName} Post-Match Shot &amp; xG Map
+            </h2>
+            {matchContextLabel && (
+              <span className="font-mono text-[11px] text-[#D2F865] tabular-nums">
+                {matchContextLabel}
+              </span>
+            )}
+            {isLoading && (
+              <span className="text-[11px] text-[#8A8D96] animate-pulse">
+                Syncing match data…
+              </span>
+            )}
+          </div>
           <p className="text-xs text-[#8A8D96] mt-0.5 tabular-nums">
             {totalGoals} goals · {totalXg.toFixed(2)} cumulative xG · Click any shot to inspect
           </p>
@@ -161,7 +183,7 @@ export default function PostMatchTacticalArchive({ match, selectedClub }) {
               return (
                 <g
                   key={shot.id}
-                  onClick={() => setActiveShot(shot)}
+                  onClick={() => setActiveShotId(shot.id)}
                   className="cursor-pointer"
                 >
                   <line

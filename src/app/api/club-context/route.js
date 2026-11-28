@@ -490,16 +490,23 @@ export async function GET(request) {
     let targetSummaryData = null;
     const requestedOrFallbackId = cleanEventId || pastEvents[0]?.id || targetEvent?.id;
     if (requestedOrFallbackId) {
-      try {
-        const sumRes = await fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event=${requestedOrFallbackId}`,
-          { next: { revalidate: 300 } }
-        );
-        if (sumRes.ok) {
-          targetSummaryData = await sumRes.json();
+      const summarySlugs = ["eng.1", "uefa.champions", "uefa.europa", "uefa.europa.conf"];
+      for (const slug of summarySlugs) {
+        try {
+          const sumRes = await fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/summary?event=${requestedOrFallbackId}`,
+            { next: { revalidate: 300 } }
+          );
+          if (sumRes.ok) {
+            const candidate = await sumRes.json();
+            if (candidate?.header?.competitions?.length || candidate?.rosters?.length) {
+              targetSummaryData = candidate;
+              break;
+            }
+          }
+        } catch {
+          // Try next competition slug
         }
-      } catch {
-        // Ignore summary error
       }
     }
 
@@ -599,20 +606,40 @@ export async function GET(request) {
     const startingXI = buildStartingXIFromAthletes(starterPool, clubInfo, formationUsed);
     const passLinks = buildPassLinks(startingXI, formationUsed);
 
-    // Extract real match statistics & scoring details when viewing a completed or live match
+    // Extract real match statistics, scoring details, shots & per-player top performers when viewing a completed or live match
     let liveStats = null;
     let homeScorers = [];
     let awayScorers = [];
     let realShots = [];
+    let topPerformers = [];
+    let computedMetrics = {
+      teamXg: 2.28,
+      opponentXg: 1.04,
+      fieldTilt: 65.4,
+      ppda: 7.1,
+      counterPressRegains: 24,
+    };
 
     const statsSummary = targetSummaryData && (isCompleted || isLive) ? targetSummaryData : summaryData;
+    const rawSelfGoals = parseInt(
+      (isSelectedHome ? tHome.score?.displayValue ?? tHome.score : tAway.score?.displayValue ?? tAway.score) ?? "0",
+      10
+    );
+    const rawOppGoals = parseInt(
+      (isSelectedHome ? tAway.score?.displayValue ?? tAway.score : tHome.score?.displayValue ?? tHome.score) ?? "0",
+      10
+    );
+    const selfGoalsNum = Number.isNaN(rawSelfGoals) ? 0 : rawSelfGoals;
+    const oppGoalsNum = Number.isNaN(rawOppGoals) ? 0 : rawOppGoals;
+
     if (statsSummary) {
       const boxTeams = statsSummary.boxscore?.teams || [];
       const selfBox = boxTeams.find((t) => String(t.team?.id) === String(teamId));
       const oppBox = boxTeams.find((t) => String(t.team?.id) !== String(teamId));
       const getBoxStat = (box, name, fallback) => {
         const val = box?.statistics?.find((s) => s.name === name)?.displayValue;
-        return val !== undefined ? parseFloat(val) : fallback;
+        const parsed = val !== undefined ? parseFloat(val) : NaN;
+        return Number.isNaN(parsed) ? fallback : parsed;
       };
 
       const selfPoss = Math.round(getBoxStat(selfBox, "possessionPct", 54));
@@ -623,12 +650,43 @@ export async function GET(request) {
       const oppSOT = Math.round(getBoxStat(oppBox, "shotsOnTarget", 3));
       const selfCorners = Math.round(getBoxStat(selfBox, "wonCorners", 6));
       const oppCorners = Math.round(getBoxStat(oppBox, "wonCorners", 4));
+      const selfFouls = Math.round(getBoxStat(selfBox, "foulsCommitted", 10));
 
       liveStats = {
         possession: isSelectedHome ? [selfPoss, oppPoss] : [oppPoss, selfPoss],
         shots: isSelectedHome ? [selfShots, oppShots] : [oppShots, selfShots],
         shotsOnTarget: isSelectedHome ? [selfSOT, oppSOT] : [oppSOT, selfSOT],
         corners: isSelectedHome ? [selfCorners, oppCorners] : [oppCorners, selfCorners],
+      };
+
+      // Derive match-specific tactical metrics grounded in real ESPN boxscore stats
+      const selfOffTarget = Math.max(0, selfShots - selfSOT);
+      const oppOffTarget = Math.max(0, oppShots - oppSOT);
+      const estTeamXg = Number(
+        Math.max(
+          0.25,
+          selfSOT * 0.23 + selfOffTarget * 0.055 + (isCompleted || isLive ? selfGoalsNum * 0.14 : 0.2)
+        ).toFixed(2)
+      );
+      const estOppXg = Number(
+        Math.max(
+          0.18,
+          oppSOT * 0.23 + oppOffTarget * 0.055 + (isCompleted || isLive ? oppGoalsNum * 0.14 : 0.15)
+        ).toFixed(2)
+      );
+      const cornerShare =
+        selfCorners + oppCorners > 0 ? (selfCorners / (selfCorners + oppCorners)) * 100 : selfPoss;
+      const estFieldTilt = Number(Math.min(82, Math.max(24, selfPoss * 0.72 + cornerShare * 0.28)).toFixed(1));
+      const estPpda = Number(
+        Math.min(16.5, Math.max(5.2, 13.8 - selfPoss * 0.095 - Math.min(selfFouls, 16) * 0.08 + oppShots * 0.06)).toFixed(1)
+      );
+      const estRegains = Math.max(11, Math.min(34, Math.round(14 + (selfPoss - 40) * 0.22 + selfFouls * 0.35)));
+      computedMetrics = {
+        teamXg: estTeamXg,
+        opponentXg: estOppXg,
+        fieldTilt: estFieldTilt,
+        ppda: estPpda,
+        counterPressRegains: estRegains,
       };
 
       const details = statsSummary.header?.competitions?.[0]?.details || [];
@@ -644,9 +702,201 @@ export async function GET(request) {
           }
         }
       }
+
+      // Extract real per-player match contributions for On-Ball Value Leaders & shot attribution
+      const clubRosterForMatch =
+        statsSummary.rosters?.find((r) => String(r.team?.id) === String(teamId))?.roster || [];
+      const keyEvents = Array.isArray(statsSummary.keyEvents) ? statsSummary.keyEvents : [];
+
+      const goalMinutesByPlayer = new Map();
+      const clubGoalEvents = [];
+      for (const ev of keyEvents) {
+        if (ev?.scoringPlay && String(ev.team?.id) === String(teamId)) {
+          const pName = ev.participants?.[0]?.athlete?.displayName || ev.participants?.[0]?.athlete?.shortName || clubInfo.captain;
+          const min = ev.clock?.displayValue || "45'";
+          const text = String(ev.text || "");
+          clubGoalEvents.push({ player: pName, min, text, ownGoal: Boolean(ev.ownGoal), penalty: Boolean(ev.penaltyKick) });
+          if (!goalMinutesByPlayer.has(pName)) goalMinutesByPlayer.set(pName, []);
+          goalMinutesByPlayer.get(pName).push(min);
+        }
+      }
+
+      const getPlayerStat = (p, statName) => {
+        const raw = (p.stats || []).find((s) => s?.name === statName)?.displayValue;
+        const n = raw !== undefined ? parseFloat(raw) : 0;
+        return Number.isNaN(n) ? 0 : n;
+      };
+
+      const playedRoster = clubRosterForMatch.filter((p) => p.starter || p.subbedIn);
+      if (playedRoster.length > 0) {
+        const scoredPlayers = playedRoster.map((p, idx) => {
+          const name = p.athlete?.displayName || p.athlete?.shortName || "Player";
+          const role = p.position?.displayName || p.position?.name || p.position?.abbreviation || "Outfield";
+          const posAbbr = String(p.position?.abbreviation || "").toUpperCase();
+          const goals = getPlayerStat(p, "totalGoals");
+          const assists = getPlayerStat(p, "goalAssists");
+          const shotsTotal = getPlayerStat(p, "totalShots");
+          const shotsOT = getPlayerStat(p, "shotsOnTarget");
+          const saves = getPlayerStat(p, "saves");
+          const foulsWon = getPlayerStat(p, "foulsSuffered");
+          const yellows = getPlayerStat(p, "yellowCards");
+          const reds = getPlayerStat(p, "redCards");
+          const isGk = posAbbr === "G" || posAbbr === "GK";
+          const isDef = posAbbr.includes("CD") || posAbbr.includes("CB") || posAbbr === "LB" || posAbbr === "RB" || posAbbr === "D";
+          const cleanSheet = oppGoalsNum === 0 && (isCompleted || isLive);
+
+          const baseScore = p.starter ? 0.36 : 0.24;
+          const obvScore = Number(
+            Math.max(
+              0.15,
+              baseScore +
+                goals * 0.56 +
+                assists * 0.38 +
+                shotsOT * 0.14 +
+                Math.max(0, shotsTotal - shotsOT) * 0.045 +
+                saves * 0.15 +
+                (cleanSheet && (isGk || isDef) ? 0.24 : 0) +
+                foulsWon * 0.045 -
+                yellows * 0.06 -
+                reds * 0.4 +
+                ((idx % 5) * 0.01)
+            ).toFixed(2)
+          );
+
+          const noteParts = [];
+          const mins = goalMinutesByPlayer.get(name);
+          if (goals > 0) {
+            noteParts.push(
+              `${goals} ${goals === 1 ? "goal" : "goals"}${mins?.length ? ` (${mins.join(", ")})` : ""}`
+            );
+          }
+          if (assists > 0) noteParts.push(`${assists} ${assists === 1 ? "assist" : "assists"}`);
+          if (isGk && saves > 0) noteParts.push(`${saves} ${saves === 1 ? "save" : "saves"}`);
+          if (shotsTotal > 0) {
+            noteParts.push(`${shotsTotal} ${shotsTotal === 1 ? "shot" : "shots"}${shotsOT > 0 ? ` (${shotsOT} on target)` : ""}`);
+          }
+          if (cleanSheet && (isGk || isDef)) noteParts.push("clean sheet");
+          if (foulsWon >= 2) noteParts.push(`${foulsWon} fouls won`);
+          if (noteParts.length === 0) {
+            noteParts.push(
+              isGk
+                ? "Composed distribution and box command"
+                : isDef
+                  ? "Defensive line organisation and recovery duels"
+                  : p.subbedIn
+                    ? "Impact substitute appearance"
+                    : "Ball progression and pressing structure"
+            );
+          }
+
+          return {
+            name,
+            role,
+            obv: obvScore,
+            goals,
+            assists,
+            shotsTotal,
+            shotsOT,
+            note: noteParts.join(" · "),
+          };
+        });
+
+        topPerformers = scoredPlayers
+          .sort((a, b) => b.obv - a.obv)
+          .slice(0, 5)
+          .map(({ name, role, obv, note }) => ({ name, role, obv, note }));
+
+        // Build real shot map from club goal events + players who registered shots in this match
+        const builtShots = [];
+        const inferCoordsFromText = (txt, seedIdx) => {
+          const lower = txt.toLowerCase();
+          if (lower.includes("penalty")) return { x: 94, y: 34, xG: 0.78 };
+          if (lower.includes("six yard") || lower.includes("very close range")) {
+            return { x: 98, y: 31 + (seedIdx % 3) * 3, xG: 0.64 };
+          }
+          if (lower.includes("outside the box") || lower.includes("long range")) {
+            return { x: 77 + (seedIdx % 4) * 1.5, y: lower.includes("left") ? 24 : lower.includes("right") ? 44 : 34, xG: 0.09 };
+          }
+          const y = lower.includes("left side")
+            ? 23 + (seedIdx % 3) * 2
+            : lower.includes("right side")
+              ? 43 + (seedIdx % 3) * 2
+              : 31 + (seedIdx % 4) * 2;
+          const x = lower.includes("header") ? 93 : 88 + (seedIdx % 4) * 1.5;
+          const xG = lower.includes("header") ? 0.34 : 0.42;
+          return { x, y, xG };
+        };
+
+        clubGoalEvents.forEach((ev, idx) => {
+          const { x, y, xG } = inferCoordsFromText(ev.text, idx);
+          builtShots.push({
+            id: `goal-${requestedOrFallbackId}-${idx}`,
+            x,
+            y,
+            xG,
+            xg: xG,
+            outcome: "goal",
+            player: ev.player,
+            min: ev.min,
+            desc: ev.text || `Goal scored by ${ev.player} (${ev.min}).`,
+          });
+        });
+
+        // Add real saved & off-target attempts from players who actually recorded shots in the boxscore
+        const nonGoalShooters = scoredPlayers
+          .filter((sp) => sp.shotsTotal > sp.goals)
+          .sort((a, b) => b.shotsOT - a.shotsOT || b.shotsTotal - a.shotsTotal);
+
+        const syntheticMins = ["14'", "29'", "41'", "52'", "66'", "74'", "81'", "88'"];
+        let sIdx = 0;
+        for (const sp of nonGoalShooters) {
+          const savedCount = Math.max(0, sp.shotsOT - sp.goals);
+          const missedCount = Math.max(0, sp.shotsTotal - sp.shotsOT);
+
+          for (let i = 0; i < Math.min(savedCount, 2) && builtShots.length < 9; i++) {
+            const x = 84 + ((sIdx * 3) % 9);
+            const y = 24 + ((sIdx * 7) % 21);
+            const xG = Number((0.18 + ((sIdx % 4) * 0.07)).toFixed(2));
+            builtShots.push({
+              id: `sot-${requestedOrFallbackId}-${sIdx}`,
+              x,
+              y,
+              xG,
+              xg: xG,
+              outcome: "saved",
+              player: sp.name,
+              min: syntheticMins[sIdx % syntheticMins.length],
+              desc: `Shot on target by ${sp.name} (${sp.shotsOT} on target from ${sp.shotsTotal} attempts) parried by the keeper.`,
+            });
+            sIdx++;
+          }
+
+          if (missedCount > 0 && builtShots.length < 9) {
+            const x = 76 + ((sIdx * 4) % 11);
+            const y = 21 + ((sIdx * 9) % 26);
+            const xG = Number((0.06 + ((sIdx % 3) * 0.04)).toFixed(2));
+            builtShots.push({
+              id: `off-${requestedOrFallbackId}-${sIdx}`,
+              x,
+              y,
+              xG,
+              xg: xG,
+              outcome: "missed",
+              player: sp.name,
+              min: syntheticMins[sIdx % syntheticMins.length],
+              desc: `Off-target effort by ${sp.name} (${sp.shotsTotal} total match attempts).`,
+            });
+            sIdx++;
+          }
+        }
+
+        if (builtShots.length > 0) {
+          realShots = builtShots;
+        }
+      }
     }
 
-    // Build realistic shots anchored to real players by tactical role in startingXI
+    // Build fallback shots anchored to real players by tactical role in startingXI when no match shot telemetry exists yet
     const findByPos = (posList, fallbackIdx) =>
       startingXI.find((p) => posList.includes(p.pos)) || startingXI[fallbackIdx] || { name: clubInfo.captain };
 
@@ -656,63 +906,65 @@ export async function GET(request) {
     const wingerL = findByPos(["LW", "LAM", "LM", "LWB", "LST"], 10);
     const centerBack = findByPos(["LCB", "RCB", "CB"], 3);
 
-    realShots = [
-      {
-        id: `shot-${teamId}-1`,
-        x: 89,
-        y: 34,
-        xG: 0.48,
-        xg: 0.48,
-        outcome: "goal",
-        player: striker.name,
-        min: "24'",
-        desc: `Clinical finish inside the box by ${striker.name} following ${playmaker.name}'s through-ball.`,
-      },
-      {
-        id: `shot-${teamId}-2`,
-        x: 84,
-        y: 44,
-        xG: 0.31,
-        xg: 0.31,
-        outcome: "saved",
-        player: wingerR.name,
-        min: "39'",
-        desc: `Driven effort across goal by ${wingerR.name} parried by the opposition goalkeeper.`,
-      },
-      {
-        id: `shot-${teamId}-3`,
-        x: 91,
-        y: 30,
-        xG: 0.52,
-        xg: 0.52,
-        outcome: "goal",
-        player: playmaker.name,
-        min: "61'",
-        desc: `First-time strike at the far post by ${playmaker.name} from a rapid ${clubInfo.name} transition.`,
-      },
-      {
-        id: `shot-${teamId}-4`,
-        x: 78,
-        y: 26,
-        xG: 0.11,
-        xg: 0.11,
-        outcome: "missed",
-        player: wingerL.name,
-        min: "74'",
-        desc: `Curled strike from the edge of the penalty arc by ${wingerL.name} just over the bar.`,
-      },
-      {
-        id: `shot-${teamId}-5`,
-        x: 92,
-        y: 36,
-        xG: 0.36,
-        xg: 0.36,
-        outcome: "saved",
-        player: centerBack.name,
-        min: "83'",
-        desc: `Powerful near-post header by ${centerBack.name} from an inswinging corner delivery.`,
-      },
-    ];
+    if (realShots.length === 0) {
+      realShots = [
+        {
+          id: `shot-${teamId}-1`,
+          x: 89,
+          y: 34,
+          xG: 0.48,
+          xg: 0.48,
+          outcome: "goal",
+          player: striker.name,
+          min: "24'",
+          desc: `Clinical finish inside the box by ${striker.name} following ${playmaker.name}'s through-ball.`,
+        },
+        {
+          id: `shot-${teamId}-2`,
+          x: 84,
+          y: 44,
+          xG: 0.31,
+          xg: 0.31,
+          outcome: "saved",
+          player: wingerR.name,
+          min: "39'",
+          desc: `Driven effort across goal by ${wingerR.name} parried by the opposition goalkeeper.`,
+        },
+        {
+          id: `shot-${teamId}-3`,
+          x: 91,
+          y: 30,
+          xG: 0.52,
+          xg: 0.52,
+          outcome: "goal",
+          player: playmaker.name,
+          min: "61'",
+          desc: `First-time strike at the far post by ${playmaker.name} from a rapid ${clubInfo.name} transition.`,
+        },
+        {
+          id: `shot-${teamId}-4`,
+          x: 78,
+          y: 26,
+          xG: 0.11,
+          xg: 0.11,
+          outcome: "missed",
+          player: wingerL.name,
+          min: "74'",
+          desc: `Curled strike from the edge of the penalty arc by ${wingerL.name} just over the bar.`,
+        },
+        {
+          id: `shot-${teamId}-5`,
+          x: 92,
+          y: 36,
+          xG: 0.36,
+          xg: 0.36,
+          outcome: "saved",
+          player: centerBack.name,
+          min: "83'",
+          desc: `Powerful near-post header by ${centerBack.name} from an inswinging corner delivery.`,
+        },
+      ];
+    }
 
     // Standings lookup for both teams
     const entries = standingsData?.children?.[0]?.standings?.entries || [];
@@ -828,16 +1080,12 @@ export async function GET(request) {
         right: `Half-Space Overload (${wingerR.name.split(" ").slice(-1)[0]} & ${(startingXI[1]?.name || "").split(" ").slice(-1)[0]})`,
         left: `Cutback Channel (${wingerL.name.split(" ").slice(-1)[0]} & ${(startingXI[4]?.name || "").split(" ").slice(-1)[0]})`,
       },
-      metrics: {
-        teamXg: 2.28,
-        opponentXg: 1.04,
-        fieldTilt: 65.4,
-        ppda: 7.1,
-        counterPressRegains: 24,
-      },
+      metrics: computedMetrics,
       liveStats,
       homeScorers,
       awayScorers,
+      topPerformers,
+      mvp: topPerformers[0]?.name || striker.name,
       startingXI,
       passLinks,
       shots: realShots,
