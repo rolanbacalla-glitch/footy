@@ -16,16 +16,70 @@ const SCOREBOARD_COMPETITIONS = [
   { code: "UECL", slug: "uefa.europa.conf", label: "UEFA Conference League", isEuropean: true },
 ];
 
-function isSameUtcOrLocalDay(isoDate) {
-  if (!isoDate) return false;
-  const target = new Date(isoDate);
-  if (Number.isNaN(target.getTime())) return false;
-  const now = new Date();
-  return (
-    target.getUTCFullYear() === now.getUTCFullYear() &&
-    target.getUTCMonth() === now.getUTCMonth() &&
-    target.getUTCDate() === now.getUTCDate()
+function formatDateKey(year, month, day) {
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function getLondonDateKey(dateObj = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/London",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(dateObj);
+    const y = parts.find((p) => p.type === "year")?.value;
+    const m = parts.find((p) => p.type === "month")?.value;
+    const d = parts.find((p) => p.type === "day")?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch {
+    // Fallback to UTC
+  }
+  return formatDateKey(
+    dateObj.getUTCFullYear(),
+    dateObj.getUTCMonth() + 1,
+    dateObj.getUTCDate()
   );
+}
+
+function shiftDateKey(dateKey, deltaDays) {
+  const [y, m, d] = dateKey.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return formatDateKey(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+function resolveReferenceDateKey(requestedDate) {
+  const serverKey = getLondonDateKey(new Date());
+  if (!requestedDate || !/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
+    return serverKey;
+  }
+  const [ry, rm, rd] = requestedDate.split("-").map(Number);
+  const [sy, sm, sd] = serverKey.split("-").map(Number);
+  const reqUtc = Date.UTC(ry, rm - 1, rd);
+  const srvUtc = Date.UTC(sy, sm - 1, sd);
+  if (Number.isNaN(reqUtc) || Math.abs(reqUtc - srvUtc) > 2 * 86400000) {
+    return serverKey;
+  }
+  return requestedDate;
+}
+
+function getDayDiffFromRef(isoDate, refDateKey) {
+  if (!isoDate || !refDateKey) return null;
+  const target = new Date(isoDate);
+  if (Number.isNaN(target.getTime())) return null;
+  const eventKey = getLondonDateKey(target);
+  const [ey, em, ed] = eventKey.split("-").map(Number);
+  const [ry, rm, rd] = refDateKey.split("-").map(Number);
+  return Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(ry, rm - 1, rd)) / 86400000);
+}
+
+function getDayAfterEndIso(isoDate) {
+  const target = new Date(isoDate);
+  if (Number.isNaN(target.getTime())) return null;
+  const eventKey = getLondonDateKey(target);
+  const [y, m, d] = eventKey.split("-").map(Number);
+  // Keep post-match scoreboard available through the end of the calendar day after the match
+  return new Date(Date.UTC(y, m - 1, d + 1, 23, 59, 59, 999)).toISOString();
 }
 
 function parseScoreboardDetails(comp, homeTeamId, awayTeamId, homeName, awayName) {
@@ -444,13 +498,21 @@ function parseSummaryPreMatch(summaryData, homeTeamId, awayTeamId, kickoffIso) {
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const teamId = searchParams.get("teamId") || "364";
+  const refDateKey = resolveReferenceDateKey(searchParams.get("date"));
   const clubInfo = PREMIER_LEAGUE_MANAGERS[teamId] || PREMIER_LEAGUE_MANAGERS["364"];
+
+  const windowDateSpecs = [
+    { offset: -1, dateParam: shiftDateKey(refDateKey, -1).replace(/-/g, ""), revalidate: 120 },
+    { offset: 0, dateParam: refDateKey.replace(/-/g, ""), revalidate: 20 },
+    { offset: 1, dateParam: shiftDateKey(refDateKey, 1).replace(/-/g, ""), revalidate: 120 },
+  ];
 
   let liveMatches = [];
   let activeLiveMatch = null;
   let recentFullTimeMatch = null;
   let matchdayFixture = null;
   let standings = { selected: null, opponent: null };
+  let standingsEntries = [];
   let liveNextEvent = null;
   let liveRoster = [];
   let clubNewsHeadline = null;
@@ -470,13 +532,16 @@ export async function GET(request) {
       fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/news", {
         next: { revalidate: 300 },
       }),
-      ...SCOREBOARD_COMPETITIONS.map((compDef) =>
-        fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${compDef.slug}/scoreboard`, {
-          next: { revalidate: 20 },
-        }).then(async (res) => ({
-          compDef,
-          data: res.ok ? await res.json() : null,
-        }))
+      ...SCOREBOARD_COMPETITIONS.flatMap((compDef) =>
+        windowDateSpecs.map(({ dateParam, revalidate }) =>
+          fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/${compDef.slug}/scoreboard?dates=${dateParam}`,
+            { next: { revalidate } }
+          ).then(async (res) => ({
+            compDef,
+            data: res.ok ? await res.json() : null,
+          }))
+        )
       ),
     ]);
 
@@ -523,28 +588,7 @@ export async function GET(request) {
     // 2. Live Standings
     if (standingsRes.status === "fulfilled" && standingsRes.value.ok) {
       const data = await standingsRes.value.json();
-      const entries = data.children?.[0]?.standings?.entries || [];
-      const getStats = (entry) => {
-        if (!entry) return null;
-        const findStat = (name) => entry.stats?.find((s) => s.name === name)?.displayValue;
-        return {
-          rank: findStat("rank"),
-          played: findStat("gamesPlayed"),
-          wins: findStat("wins"),
-          ties: findStat("ties"),
-          losses: findStat("losses"),
-          points: findStat("points"),
-          goalDifference: findStat("pointDifferential"),
-        };
-      };
-
-      const selectedEntry = entries.find((r) => r.team?.id === teamId || r.team?.displayName?.toLowerCase().includes(clubInfo.name.toLowerCase()));
-      const oppEntry = nextOpponentId ? entries.find((r) => r.team?.id === nextOpponentId) : null;
-
-      standings = {
-        selected: getStats(selectedEntry),
-        opponent: getStats(oppEntry),
-      };
+      standingsEntries = data.children?.[0]?.standings?.entries || [];
     }
 
     // 3. Live Verified Roster
@@ -575,12 +619,16 @@ export async function GET(request) {
       }
     }
 
-    // 5. Current Gameweek & European Scoreboards (PL, UCL, UEL, UECL)
+    // 5. 3-Day Window Scoreboards (Yesterday, Today, Tomorrow across PL, UCL, UEL, UECL)
+    const seenEventIds = new Set();
     for (const sbRes of scoreboardResults) {
       if (sbRes.status !== "fulfilled" || !sbRes.value?.data) continue;
       const { compDef, data: sbData } = sbRes.value;
       const events = sbData.events || [];
       for (const e of events) {
+        if (!e?.id || seenEventIds.has(String(e.id))) continue;
+        seenEventIds.add(String(e.id));
+
         const comp = e.competitions?.[0];
         const home = comp?.competitors?.find((c) => c.homeAway === "home");
         const away = comp?.competitors?.find((c) => c.homeAway === "away");
@@ -618,17 +666,20 @@ export async function GET(request) {
           awayName
         );
         const liveStats = parseTeamStats(home, away);
+        const dayOffset = getDayDiffFromRef(e.date, refDateKey);
 
         const parsedMatch = {
           id: `espn-${e.id}`,
           rawEventId: e.id,
           name: e.name,
           date: e.date,
+          dayOffset,
           state,
           statusName,
           isLive,
           isHalfTime,
-          isMatchday: state === "pre" && isSameUtcOrLocalDay(e.date),
+          isMatchday: state === "pre" && dayOffset === 0,
+          isDayBefore: state === "pre" && dayOffset === 1,
           period,
           displayClock,
           shortDetail,
@@ -670,47 +721,67 @@ export async function GET(request) {
 
         if (isLive && involvesSelectedClub) {
           activeLiveMatch = parsedMatch;
-        } else if (state === "post" && involvesSelectedClub && e.date) {
-          const kickoffMs = new Date(e.date).getTime();
-          const nowMs = Date.now();
-          if (!Number.isNaN(kickoffMs)) {
-            const matchDurationMins = (period || 2) >= 3 ? 155 : 115;
-            const postMatchHideAt = kickoffMs + (matchDurationMins + 60) * 60 * 1000;
-            if (nowMs >= kickoffMs && nowMs <= postMatchHideAt) {
-              recentFullTimeMatch = {
-                ...parsedMatch,
-                isPostMatchWindow: true,
-                hideAtIso: new Date(postMatchHideAt).toISOString(),
-              };
-            }
+        } else if (
+          state === "post" &&
+          involvesSelectedClub &&
+          e.date &&
+          (dayOffset === 0 || dayOffset === -1)
+        ) {
+          const hideAtIso = getDayAfterEndIso(e.date);
+          const candidate = {
+            ...parsedMatch,
+            isPostMatchWindow: true,
+            isDayAfter: dayOffset === -1,
+            windowType: dayOffset === -1 ? "DAY_AFTER" : "MATCHDAY_POST",
+            hideAtIso,
+          };
+          // Prefer today's finished match over yesterday's if both exist
+          if (
+            !recentFullTimeMatch ||
+            new Date(candidate.date).getTime() > new Date(recentFullTimeMatch.date).getTime()
+          ) {
+            recentFullTimeMatch = candidate;
           }
         } else if (
-          !matchdayFixture &&
           state === "pre" &&
           involvesSelectedClub &&
-          isSameUtcOrLocalDay(e.date)
+          (dayOffset === 0 || dayOffset === 1)
         ) {
-          matchdayFixture = parsedMatch;
+          const candidate = {
+            ...parsedMatch,
+            windowType: dayOffset === 1 ? "DAY_BEFORE" : "MATCHDAY_PRE",
+          };
+          // Prefer today's upcoming match over tomorrow's if both exist
+          if (
+            !matchdayFixture ||
+            new Date(candidate.date).getTime() < new Date(matchdayFixture.date).getTime()
+          ) {
+            matchdayFixture = candidate;
+          }
         }
       }
     }
 
-    // Fallback: if team nextEvent is scheduled for today and not already captured from scoreboard
+    // Fallback: if team nextEvent is scheduled for today or tomorrow and not already captured from scoreboard
+    const nextEventDayDiff = liveNextEvent ? getDayDiffFromRef(liveNextEvent.date, refDateKey) : null;
     if (
       !activeLiveMatch &&
       !matchdayFixture &&
       liveNextEvent &&
       liveNextEvent.state === "pre" &&
-      isSameUtcOrLocalDay(liveNextEvent.date)
+      (nextEventDayDiff === 0 || nextEventDayDiff === 1)
     ) {
       matchdayFixture = {
         id: `espn-${liveNextEvent.id}`,
         rawEventId: liveNextEvent.id,
         name: liveNextEvent.name,
         date: liveNextEvent.date,
+        dayOffset: nextEventDayDiff,
         state: "pre",
         isLive: false,
-        isMatchday: true,
+        isMatchday: nextEventDayDiff === 0,
+        isDayBefore: nextEventDayDiff === 1,
+        windowType: nextEventDayDiff === 1 ? "DAY_BEFORE" : "MATCHDAY_PRE",
         period: null,
         displayClock: null,
         shortDetail: liveNextEvent.status,
@@ -752,8 +823,58 @@ export async function GET(request) {
         liveStats: null,
       };
     }
-    // 6. Fetch official match line-ups (Confirmed XI + Substitutes) for active live, recent full-time (1h window), or today's matchday fixture
-    const targetForLineups = activeLiveMatch || recentFullTimeMatch || matchdayFixture;
+
+    // 6. Pick authoritative fixture for summary enrichment (Live > Today Pre > Today Post > Closest of Yesterday Post / Tomorrow Pre)
+    const targetForLineups = (() => {
+      if (activeLiveMatch) return activeLiveMatch;
+      if (matchdayFixture?.dayOffset === 0) return matchdayFixture;
+      if (recentFullTimeMatch?.dayOffset === 0) return recentFullTimeMatch;
+      if (recentFullTimeMatch && matchdayFixture) {
+        const nowMs = Date.now();
+        const postDist = Math.abs(nowMs - new Date(recentFullTimeMatch.date).getTime());
+        const preDist = Math.abs(new Date(matchdayFixture.date).getTime() - nowMs);
+        return preDist <= postDist ? matchdayFixture : recentFullTimeMatch;
+      }
+      return recentFullTimeMatch || matchdayFixture || null;
+    })();
+
+    // Resolve standings for selected club and the opponent on the active scoreboard fixture
+    if (standingsEntries.length > 0) {
+      const getStats = (entry) => {
+        if (!entry) return null;
+        const findStat = (name) => entry.stats?.find((s) => s.name === name)?.displayValue;
+        return {
+          rank: findStat("rank"),
+          played: findStat("gamesPlayed"),
+          wins: findStat("wins"),
+          ties: findStat("ties"),
+          losses: findStat("losses"),
+          points: findStat("points"),
+          goalDifference: findStat("pointDifferential"),
+        };
+      };
+
+      const targetOppId = targetForLineups
+        ? String(targetForLineups.homeTeamId) === String(teamId)
+          ? targetForLineups.awayTeamId
+          : targetForLineups.homeTeamId
+        : nextOpponentId;
+
+      const selectedEntry = standingsEntries.find(
+        (r) =>
+          String(r.team?.id) === String(teamId) ||
+          r.team?.displayName?.toLowerCase().includes(clubInfo.name.toLowerCase())
+      );
+      const oppEntry = targetOppId
+        ? standingsEntries.find((r) => String(r.team?.id) === String(targetOppId))
+        : null;
+
+      standings = {
+        selected: getStats(selectedEntry),
+        opponent: getStats(oppEntry),
+      };
+    }
+
     if (targetForLineups?.rawEventId && targetForLineups?.competitionSlug) {
       try {
         const summaryRes = await fetch(

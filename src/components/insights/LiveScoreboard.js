@@ -14,6 +14,22 @@ import {
   ChevronUp,
 } from "lucide-react";
 
+function getLocalDateKey(dateObj = new Date()) {
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(
+    dateObj.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function getCalendarDayDiff(isoDate) {
+  if (!isoDate) return null;
+  const target = new Date(isoDate);
+  if (Number.isNaN(target.getTime())) return null;
+  const now = new Date();
+  const targetMid = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+  const nowMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((targetMid.getTime() - nowMid.getTime()) / 86400000);
+}
+
 function computeSecondsUntilKickoff(isoDate) {
   if (!isoDate) return null;
   const ts = new Date(isoDate).getTime();
@@ -191,19 +207,26 @@ export default function LiveScoreboard({
 
   const liveMatchFromApi = liveFactData?.activeLiveMatch || null;
   const recentFullTimeFromApi = liveFactData?.recentFullTimeMatch || null;
-  const matchFromApi = liveMatchFromApi || recentFullTimeFromApi || null;
   const matchdayFromApi = liveFactData?.matchdayFixture || null;
 
   const isLive = Boolean(
     activeMatch?.type === "LIVE" || activeMatch?.isLive || liveMatchFromApi?.isLive
   );
-  const isPostMatchFullTime = !isLive && Boolean(recentFullTimeFromApi);
+  const isTodayMatchdayPre = Boolean(
+    !isLive &&
+      matchdayFromApi &&
+      matchdayFromApi.state === "pre" &&
+      (matchdayFromApi.dayOffset === 0 || getCalendarDayDiff(matchdayFromApi.date) === 0)
+  );
+  const isPostMatchFullTime =
+    !isLive && !isTodayMatchdayPre && Boolean(recentFullTimeFromApi);
   const isMatchdayPreMatch =
     !isLive &&
     !isPostMatchFullTime &&
     Boolean(
       matchdayFromApi ||
         activeMatch?.isMatchdayToday ||
+        activeMatch?.isDayBeforeMatch ||
         activeMatch?.type === "MATCHDAY" ||
         activeMatch?.status === "PRE_MATCH" ||
         (activeMatch?.isMatchday && !activeMatch?.isLive)
@@ -211,13 +234,30 @@ export default function LiveScoreboard({
   const isFinished =
     !isLive && (isPostMatchFullTime || (!isMatchdayPreMatch && activeMatch?.type === "RECENT"));
 
+  const authoritativeMatch =
+    liveMatchFromApi ||
+    (isTodayMatchdayPre ? matchdayFromApi : recentFullTimeFromApi || matchdayFromApi) ||
+    null;
+  const matchFromApi =
+    liveMatchFromApi || (isPostMatchFullTime ? recentFullTimeFromApi : null) || null;
+
   const kickoffIso =
-    liveMatchFromApi?.date ||
-    recentFullTimeFromApi?.date ||
-    matchdayFromApi?.date ||
+    authoritativeMatch?.date ||
     activeMatch?.kickoffIso ||
     liveFactData?.nextFixture?.date ||
     null;
+
+  const matchDayOffset =
+    typeof authoritativeMatch?.dayOffset === "number"
+      ? authoritativeMatch.dayOffset
+      : getCalendarDayDiff(kickoffIso);
+  const isDayBeforeMatch = Boolean(
+    isMatchdayPreMatch &&
+      (authoritativeMatch?.isDayBefore || activeMatch?.isDayBeforeMatch || matchDayOffset === 1)
+  );
+  const isDayAfterMatch = Boolean(
+    isFinished && (authoritativeMatch?.isDayAfter || matchDayOffset === -1)
+  );
 
   const [countdownSeconds, setCountdownSeconds] = useState(() => {
     const computed = computeSecondsUntilKickoff(kickoffIso);
@@ -233,7 +273,12 @@ export default function LiveScoreboard({
   const checkLiveFacts = useCallback(async () => {
     if (typeof document !== "undefined" && document.hidden) return;
     try {
-      const res = await fetch(`/api/live-fixtures?teamId=${encodeURIComponent(clubIdForFetch)}`);
+      const localDate = getLocalDateKey();
+      const res = await fetch(
+        `/api/live-fixtures?teamId=${encodeURIComponent(clubIdForFetch)}&date=${encodeURIComponent(
+          localDate
+        )}`
+      );
       if (res.ok) {
         const json = await res.json();
         setLiveFactData(json);
@@ -245,7 +290,11 @@ export default function LiveScoreboard({
 
   // Adaptive Live Fact-Checking Polling scoped to the selected club
   useEffect(() => {
-    const pollIntervalMs = isLive ? 15000 : isMatchdayPreMatch ? 45000 : 300000;
+    const pollIntervalMs = isLive
+      ? 15000
+      : isMatchdayPreMatch && !isDayBeforeMatch
+        ? 45000
+        : 180000;
     const interval = setInterval(checkLiveFacts, pollIntervalMs);
 
     const handleVisibilityChange = () => {
@@ -261,7 +310,7 @@ export default function LiveScoreboard({
         document.removeEventListener("visibilitychange", handleVisibilityChange);
       }
     };
-  }, [checkLiveFacts, isLive, isMatchdayPreMatch]);
+  }, [checkLiveFacts, isLive, isMatchdayPreMatch, isDayBeforeMatch]);
 
   // Real-time kick-off countdown anchored to ISO timestamp (zero drift)
   useEffect(() => {
@@ -291,11 +340,15 @@ export default function LiveScoreboard({
     return () => clearInterval(interval);
   }, [isMatchdayPreMatch, previewOffset]);
 
-  const countdownHours = Math.floor(countdownSeconds / 3600);
+  const countdownDays = Math.floor(countdownSeconds / 86400);
+  const countdownHours = Math.floor((countdownSeconds % 86400) / 3600);
   const countdownMinutes = Math.floor((countdownSeconds % 3600) / 60);
   const countdownSecs = countdownSeconds % 60;
   const pad2 = (n) => (n < 10 ? `0${n}` : `${n}`);
-  const formattedCountdown = `${pad2(countdownHours)}:${pad2(countdownMinutes)}:${pad2(countdownSecs)}`;
+  const formattedCountdown =
+    countdownDays > 0
+      ? `${countdownDays}d ${pad2(countdownHours)}:${pad2(countdownMinutes)}:${pad2(countdownSecs)}`
+      : `${pad2(countdownHours)}:${pad2(countdownMinutes)}:${pad2(countdownSecs)}`;
 
   // Matchday phase (Predicted XI until line-ups are published at T-75m)
   const phase = getMatchdayPhase(countdownSeconds);
@@ -317,7 +370,6 @@ export default function LiveScoreboard({
     setCountdownSeconds(real !== null ? real : 0);
   };
 
-  const authoritativeMatch = liveMatchFromApi || recentFullTimeFromApi || matchdayFromApi || null;
   const officialLineups =
     authoritativeMatch?.lineups || liveFactData?.matchLineups || null;
   const hasOfficialLineups = Boolean(officialLineups?.isConfirmed);
@@ -419,7 +471,9 @@ export default function LiveScoreboard({
   );
 
   const PHASE_ATMOSPHERE = {
-    BUILD_UP: `Matchday build-up • Turnstiles open ${formatOffsetTimeUk(kickoffIso, 120)}`,
+    BUILD_UP: isDayBeforeMatch
+      ? `Matchday eve • Kick-off tomorrow ${kickoffTime}`
+      : `Matchday build-up • Turnstiles open ${formatOffsetTimeUk(kickoffIso, 120)}`,
     GATES: `Turnstiles open • Supporters arriving at ${venueName}`,
     LINEUPS: "Official team news confirmed",
     WARMUPS: `Warm-ups underway at ${venueName}`,
@@ -599,13 +653,14 @@ export default function LiveScoreboard({
           <div className="flex items-center gap-2 flex-wrap">
             {isMatchdayPreMatch ? (
               <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D2F865]/15 border border-[#D2F865]/35 text-[#D2F865] font-bold text-[11px] tracking-wide shadow-sm">
-                <Clock className="w-3.5 h-3.5 animate-pulse" />
-                {phase.id === "BUILD_UP" ? "MATCHDAY" : phase.label.toUpperCase()} • KICK-OFF{" "}
-                {kickoffTime}
+                <Clock className={`w-3.5 h-3.5 ${isDayBeforeMatch ? "" : "animate-pulse"}`} />
+                {isDayBeforeMatch
+                  ? `TOMORROW • KICK-OFF ${kickoffTime}`
+                  : `${phase.id === "BUILD_UP" ? "MATCHDAY" : phase.label.toUpperCase()} • KICK-OFF ${kickoffTime}`}
               </span>
             ) : isLive ? null : isFinished ? (
               <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-white font-bold text-[11px] tracking-wide">
-                FULL-TIME
+                {isDayAfterMatch ? "FULL-TIME • YESTERDAY" : "FULL-TIME"}
               </span>
             ) : (
               <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-white font-bold text-[11px] tracking-wide">
@@ -652,9 +707,23 @@ export default function LiveScoreboard({
             )}
 
             <span className="hidden xl:flex items-center gap-1 text-[#8E8E93]">
-              <Volume2 className="w-3.5 h-3.5 text-[#FF2636] animate-pulse" />
+              <Volume2
+                className={`w-3.5 h-3.5 ${
+                  isLive
+                    ? "text-[#FF2636] animate-pulse"
+                    : isMatchdayPreMatch
+                      ? "text-[#D2F865]"
+                      : "text-white/50"
+                }`}
+              />
               <strong className="text-white font-medium">
-                {isMatchdayPreMatch ? PHASE_ATMOSPHERE[phase.id] : `${venueName} Live`}
+                {isMatchdayPreMatch
+                  ? PHASE_ATMOSPHERE[phase.id]
+                  : isLive
+                    ? `${venueName} Live`
+                    : isDayAfterMatch
+                      ? "Full-Time Recap • Yesterday"
+                      : "Full-Time Report"}
               </strong>
             </span>
 
@@ -1437,11 +1506,23 @@ export default function LiveScoreboard({
                 className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 border flex items-center gap-1 ${
                   isMatchdayPreMatch
                     ? "bg-white/10 text-white/90 border-white/20"
-                    : "bg-[#E31B23]/20 text-[#FF4D5A] border-[#E31B23]/30"
+                    : isFinished
+                      ? "bg-white/[0.07] text-white/85 border-white/15"
+                      : "bg-[#E31B23]/20 text-[#FF4D5A] border-[#E31B23]/30"
                 }`}
               >
-                <Zap className="w-3 h-3 text-[#FF2636]" />
-                {isMatchdayPreMatch ? "Matchday Schedule" : "Match Event"}
+                <Zap
+                  className={`w-3 h-3 ${
+                    isLive ? "text-[#FF2636]" : isMatchdayPreMatch ? "text-[#D2F865]" : "text-white/60"
+                  }`}
+                />
+                {isMatchdayPreMatch
+                  ? isDayBeforeMatch
+                    ? "Tomorrow's Schedule"
+                    : "Matchday Schedule"
+                  : isFinished
+                    ? "Match Recap"
+                    : "Match Event"}
               </span>
               <span className="font-mono text-[11px] font-bold text-white shrink-0 tabular-nums">
                 {safeIncident.min}

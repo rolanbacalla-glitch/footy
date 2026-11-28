@@ -35,16 +35,34 @@ const VALID_TABS = [
   "fixtures",
 ];
 
-function isSameCalendarDay(isoDate) {
-  if (!isoDate) return false;
+function getLocalDateKey(dateObj = new Date()) {
+  return `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(
+    dateObj.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function getCalendarDayDiff(isoDate) {
+  if (!isoDate) return null;
   const target = new Date(isoDate);
-  if (Number.isNaN(target.getTime())) return false;
+  if (Number.isNaN(target.getTime())) return null;
   const now = new Date();
-  return (
-    target.getFullYear() === now.getFullYear() &&
-    target.getMonth() === now.getMonth() &&
-    target.getDate() === now.getDate()
-  );
+  const targetMid = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+  const nowMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((targetMid.getTime() - nowMid.getTime()) / 86400000);
+}
+
+function isSameCalendarDay(isoDate) {
+  return getCalendarDayDiff(isoDate) === 0;
+}
+
+function isTodayOrTomorrow(isoDate) {
+  const diff = getCalendarDayDiff(isoDate);
+  return diff === 0 || diff === 1;
+}
+
+function isTodayOrYesterday(isoDate) {
+  const diff = getCalendarDayDiff(isoDate);
+  return diff === 0 || diff === -1;
 }
 
 function resolveTabName(raw) {
@@ -189,10 +207,15 @@ export default function FootballInsightsDashboard() {
     };
   }, [selectedClubId, selectedMatchId]);
 
-  // Fetch live facts & league rank summary
+  // Fetch live facts & league rank summary (covering day before, matchday, and day after)
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/live-fixtures?teamId=${encodeURIComponent(selectedClubId)}`)
+    const localDate = getLocalDateKey();
+    fetch(
+      `/api/live-fixtures?teamId=${encodeURIComponent(selectedClubId)}&date=${encodeURIComponent(
+        localDate
+      )}`
+    )
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
         if (!cancelled && json) setLiveFactData(json);
@@ -312,25 +335,33 @@ export default function FootballInsightsDashboard() {
       nextFixture ||
       recentFixture;
 
+    const clubLiveFactData =
+      liveFactData && String(liveFactData.teamId) === String(selectedClubId)
+        ? liveFactData
+        : null;
     const liveOverride =
-      liveFactData?.activeLiveMatch &&
-      (!targetFixture || targetFixture.id === liveFactData.activeLiveMatch.id || targetFixture.isLive)
-        ? liveFactData.activeLiveMatch
+      clubLiveFactData?.activeLiveMatch &&
+      (!targetFixture ||
+        targetFixture.id === clubLiveFactData.activeLiveMatch.id ||
+        targetFixture.isLive)
+        ? clubLiveFactData.activeLiveMatch
         : null;
     const matchdayOverride =
-      !liveOverride && liveFactData?.matchdayFixture ? liveFactData.matchdayFixture : null;
+      !liveOverride && clubLiveFactData?.matchdayFixture
+        ? clubLiveFactData.matchdayFixture
+        : null;
     const isMatchLive = Boolean(targetFixture?.isLive || liveOverride?.isLive);
     const rawKickoffIso =
       liveOverride?.date ||
       matchdayOverride?.date ||
       targetFixture?.date ||
-      liveFactData?.nextFixture?.date ||
+      clubLiveFactData?.nextFixture?.date ||
       null;
     const isTodayUpcoming =
       !isMatchLive &&
       Boolean(
         matchdayOverride ||
-          (targetFixture?.isUpcoming !== false && isSameCalendarDay(rawKickoffIso))
+          (targetFixture?.isUpcoming !== false && isTodayOrTomorrow(rawKickoffIso))
       );
 
     const oppName = targetFixture?.opponent || matchdayOverride?.awayTeam || "Premier League Opponent";
@@ -431,8 +462,13 @@ export default function FootballInsightsDashboard() {
     };
   })();
 
+  const clubLiveFactData =
+    liveFactData && String(liveFactData.teamId) === String(selectedClubId)
+      ? liveFactData
+      : null;
+
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const recentFullTimeMatch = liveFactData?.recentFullTimeMatch || null;
+  const recentFullTimeMatch = clubLiveFactData?.recentFullTimeMatch || null;
   const recentFullTimeHideMs = recentFullTimeMatch?.hideAtIso
     ? new Date(recentFullTimeMatch.hideAtIso).getTime()
     : null;
@@ -445,55 +481,65 @@ export default function FootballInsightsDashboard() {
     return () => clearTimeout(timer);
   }, [recentFullTimeHideMs]);
 
-  const isWithinPostMatchHour = Boolean(
-    recentFullTimeMatch &&
-      recentFullTimeHideMs &&
-      !Number.isNaN(recentFullTimeHideMs) &&
-      nowMs <= recentFullTimeHideMs
+  const isWithinPostMatchWindow = Boolean(
+    (recentFullTimeMatch &&
+      (recentFullTimeMatch.dayOffset === 0 ||
+        recentFullTimeMatch.dayOffset === -1 ||
+        (recentFullTimeHideMs &&
+          !Number.isNaN(recentFullTimeHideMs) &&
+          nowMs <= recentFullTimeHideMs))) ||
+      (liveSchedule.recent?.[0]?.date &&
+        isTodayOrYesterday(liveSchedule.recent[0].date))
   );
 
   const isTodayLive = Boolean(
     (activeMatch?.isLive &&
       (!activeMatch?.kickoffIso || isSameCalendarDay(activeMatch.kickoffIso))) ||
-      (liveFactData?.activeLiveMatch?.isLive &&
-        (!liveFactData.activeLiveMatch.date ||
-          isSameCalendarDay(liveFactData.activeLiveMatch.date)))
+      (clubLiveFactData?.activeLiveMatch?.isLive &&
+        (!clubLiveFactData.activeLiveMatch.date ||
+          isSameCalendarDay(clubLiveFactData.activeLiveMatch.date)))
   );
 
-  const isMatchdayToday = Boolean(
+  const isMatchdayOrDayBefore = Boolean(
     !isTodayLive &&
-      !isWithinPostMatchHour &&
-      ((liveFactData?.matchdayFixture?.state === "pre" &&
-        liveFactData?.matchdayFixture?.date &&
-        isSameCalendarDay(liveFactData.matchdayFixture.date)) ||
+      ((clubLiveFactData?.matchdayFixture?.state === "pre" &&
+        clubLiveFactData?.matchdayFixture?.date &&
+        (clubLiveFactData.matchdayFixture.dayOffset === 0 ||
+          clubLiveFactData.matchdayFixture.dayOffset === 1 ||
+          isTodayOrTomorrow(clubLiveFactData.matchdayFixture.date))) ||
         (liveSchedule.upcoming?.[0]?.date &&
-          isSameCalendarDay(liveSchedule.upcoming[0].date)) ||
-        (liveFactData?.nextFixture?.state === "pre" &&
-          liveFactData?.nextFixture?.date &&
-          isSameCalendarDay(liveFactData.nextFixture.date)))
+          isTodayOrTomorrow(liveSchedule.upcoming[0].date)) ||
+        (clubLiveFactData?.nextFixture?.state === "pre" &&
+          clubLiveFactData?.nextFixture?.date &&
+          isTodayOrTomorrow(clubLiveFactData.nextFixture.date)))
   );
 
-  // Display scoreboard on matchday (upcoming today, live, or for 1 hour after full-time); hide on all other days
+  // Display scoreboard across the 3-day match window: day before, matchday (pre/live/post), and day after
   const shouldShowScoreboard = Boolean(
-    isTodayLive || isMatchdayToday || isWithinPostMatchHour
+    isTodayLive || isMatchdayOrDayBefore || isWithinPostMatchWindow
   );
 
   const matchdayKickoffIso =
-    liveFactData?.matchdayFixture?.date ||
-    activeMatch?.kickoffIso ||
+    clubLiveFactData?.matchdayFixture?.date ||
     (liveSchedule.upcoming?.[0]?.date &&
-    isSameCalendarDay(liveSchedule.upcoming[0].date)
+    isTodayOrTomorrow(liveSchedule.upcoming[0].date)
       ? liveSchedule.upcoming[0].date
       : null) ||
-    (liveFactData?.nextFixture?.date &&
-    isSameCalendarDay(liveFactData.nextFixture.date)
-      ? liveFactData.nextFixture.date
-      : null);
+    (clubLiveFactData?.nextFixture?.date &&
+    isTodayOrTomorrow(clubLiveFactData.nextFixture.date)
+      ? clubLiveFactData.nextFixture.date
+      : null) ||
+    activeMatch?.kickoffIso ||
+    null;
 
-
+  const isDayBeforeMatch = Boolean(
+    isMatchdayOrDayBefore &&
+      (clubLiveFactData?.matchdayFixture?.isDayBefore ||
+        getCalendarDayDiff(matchdayKickoffIso) === 1)
+  );
 
   const lineupStatus =
-    activeMatch?.type === "MATCHDAY" || activeMatch?.isMatchday || isMatchdayToday
+    activeMatch?.type === "MATCHDAY" || activeMatch?.isMatchday || isMatchdayOrDayBefore
       ? isLineupConfirmed(currentPhase.id)
         ? "confirmed"
         : "predicted"
@@ -554,12 +600,17 @@ export default function FootballInsightsDashboard() {
                 {shouldShowScoreboard && (
                   <LiveScoreboard
                     activeMatch={
-                      matchdayKickoffIso && !activeMatch?.kickoffIso
-                        ? { ...activeMatch, kickoffIso: matchdayKickoffIso, isMatchdayToday }
+                      matchdayKickoffIso
+                        ? {
+                            ...activeMatch,
+                            kickoffIso: activeMatch?.kickoffIso || matchdayKickoffIso,
+                            isMatchdayToday: isMatchdayOrDayBefore && !isDayBeforeMatch,
+                            isDayBeforeMatch,
+                          }
                         : activeMatch
                     }
                     selectedClub={selectedClub}
-                    initialLiveFactData={liveFactData}
+                    initialLiveFactData={clubLiveFactData}
                   />
                 )}
 
