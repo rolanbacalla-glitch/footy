@@ -22,8 +22,13 @@ export default function PostMatchTacticalArchive({
   const wingerName = match?.startingXI?.[8]?.name || "Right Winger";
   const midName = match?.startingXI?.[5]?.name || "Central Midfielder";
 
-  const rawShots = match?.shots?.length
+  const hasRealMatchPayload = Boolean(match && match.type === "RECENT");
+  const rawShots = isLoading
+    ? []
+    : match?.shots?.length
     ? match.shots
+    : hasRealMatchPayload
+    ? []
     : [
         {
           id: 101,
@@ -121,7 +126,9 @@ export default function PostMatchTacticalArchive({
             )}
           </div>
           <p className="text-xs text-[#8A8D96] mt-0.5 tabular-nums">
-            {totalGoals} goals · {totalXg.toFixed(2)} cumulative xG · Click any shot to inspect
+            {isLoading
+              ? "Loading official match shot telemetry and xG breakdown…"
+              : `${totalGoals} ${totalGoals === 1 ? "goal" : "goals"} · ${totalXg.toFixed(2)} cumulative xG · Click any shot to inspect`}
           </p>
         </div>
 
@@ -287,9 +294,20 @@ export default function PostMatchTacticalArchive({
                 </div>
               </div>
             </div>
+          ) : isLoading ? (
+            <div className="my-auto space-y-3 py-6">
+              <div className="h-3 w-24 rounded bg-white/[0.08] animate-pulse" />
+              <div className="h-5 w-44 rounded bg-white/[0.1] animate-pulse" />
+              <div className="h-10 w-28 rounded bg-[#D2F865]/15 animate-pulse" />
+              <p className="text-xs text-[#8A8D96] pt-2">
+                Syncing official match shots and xG telemetry…
+              </p>
+            </div>
           ) : (
-            <div className="text-center text-xs text-[#8A8D96] my-auto">
-              Select any shot marker to inspect trajectory and xG probability.
+            <div className="text-center text-xs text-[#8A8D96] my-auto py-6">
+              {shots.length === 0
+                ? "No recorded club shots for this fixture."
+                : "No shots match the selected outcome filter."}
             </div>
           )}
 

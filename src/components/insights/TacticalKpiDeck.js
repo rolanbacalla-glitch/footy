@@ -35,6 +35,15 @@ export default function TacticalKpiDeck({
   const shotsOnTarget = activeMatch?.liveStats?.shotsOnTarget || [6, 3];
   const corners = activeMatch?.liveStats?.corners || [6, 3];
 
+  const isClubAway = Boolean(
+    activeMatch?.awayTeam &&
+      selectedClub?.name &&
+      activeMatch.awayTeam.toLowerCase() === selectedClub.name.toLowerCase() &&
+      activeMatch?.homeTeam?.toLowerCase() !== selectedClub.name.toLowerCase()
+  );
+  const clubIdx = isClubAway ? 1 : 0;
+  const oppIdx = isClubAway ? 0 : 1;
+
   const selectedRank =
     liveFactData?.standings?.selected?.rank ||
     activeMatch?.standings?.selected?.rank;
@@ -191,7 +200,7 @@ export default function TacticalKpiDeck({
               </span>
             </div>
             <span className="font-display text-base font-medium text-white tabular-nums">
-              {possession[0]}%
+              {possession[clubIdx]}%
             </span>
           </div>
 
@@ -203,7 +212,7 @@ export default function TacticalKpiDeck({
               </span>
             </div>
             <span className="font-display text-base font-medium text-white tabular-nums">
-              {shots[0]} ({shotsOnTarget[0]})
+              {shots[clubIdx]} ({shotsOnTarget[clubIdx]})
             </span>
           </div>
 
@@ -218,7 +227,7 @@ export default function TacticalKpiDeck({
               </span>
             </div>
             <span className="font-display text-base font-medium text-white tabular-nums">
-              {corners[0]} – {corners[1]}
+              {corners[clubIdx]} – {corners[oppIdx]}
             </span>
           </div>
 

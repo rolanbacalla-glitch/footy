@@ -202,6 +202,7 @@ export default function TimeMachineView({
   selectedArchiveMatchId = null,
   onSelectArchiveMatch = null,
   archiveMatchContext = null,
+  archiveContextByKey = null,
   isLoadingContext = false,
   onOpenInMatchCentre = null,
 }) {
@@ -246,6 +247,7 @@ export default function TimeMachineView({
         opponent: rm.opponent,
         opponentId: rm.opponentId || null,
         opponentLogo: rm.opponentLogo || null,
+        competition: compLabel,
         isHome,
         outcome,
         selfGoals,
@@ -517,17 +519,28 @@ export default function TimeMachineView({
                 </div>
 
                 <div className="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums min-w-0 truncate">
                     {isSelected ? (
                       <>
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#D2F865]" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#D2F865] shrink-0" />
                         <span className="text-[#D2F865] font-semibold">Viewing</span>
                       </>
-                    ) : (
-                      <span className="text-[#8A8D96]">
-                        {clubShort} xG {match.teamXg.toFixed(2)}
-                      </span>
-                    )}
+                    ) : (() => {
+                      const cachedMatch =
+                        archiveContextByKey && selectedClub?.id
+                          ? archiveContextByKey[`${selectedClub.id}:${match.id}`]
+                          : null;
+                      const cachedXg = cachedMatch?.metrics?.teamXg;
+                      return typeof cachedXg === "number" ? (
+                        <span className="text-[#8A8D96]">
+                          {clubShort} xG {cachedXg.toFixed(2)}
+                        </span>
+                      ) : (
+                        <span className="text-[#8A8D96] truncate">
+                          {match.competition || "Premier League"}
+                        </span>
+                      );
+                    })()}
                   </span>
 
                   {canOpenInMatchCentre ? (
@@ -568,7 +581,7 @@ export default function TimeMachineView({
             </div>
             <div className="flex items-center gap-3">
               <span className="text-xs text-[#D2F865] font-medium">
-                MOTM: {selectedMatch.mvp}
+                MOTM: {isLoadingContext ? "Syncing…" : selectedMatch.mvp}
               </span>
               {selectedMatch.isLiveEvent && onOpenInMatchCentre && (
                 <button
@@ -711,24 +724,39 @@ export default function TimeMachineView({
             <span className="text-[11px] text-[#8A8D96]">Net OBV</span>
           </div>
 
-          <div className="divide-y divide-white/[0.06]">
-            {selectedMatch.topPerformers.map((player, idx) => (
-              <div key={idx} className="py-3 first:pt-0.5 last:pb-0 space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-white">
-                    {idx + 1}. {player.name}
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-[#D2F865] tabular-nums shrink-0">
-                    +{player.obv.toFixed(2)}
-                  </span>
+          {isLoadingContext ? (
+            <div className="divide-y divide-white/[0.06]">
+              {[0, 1, 2, 3, 4].map((row) => (
+                <div key={row} className="py-3 first:pt-0.5 last:pb-0 space-y-1.5 animate-pulse">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="h-3.5 w-32 rounded bg-white/[0.08]" />
+                    <div className="h-3 w-12 rounded bg-[#D2F865]/20" />
+                  </div>
+                  <div className="h-2.5 w-20 rounded bg-white/[0.05]" />
+                  <div className="h-2.5 w-48 rounded bg-white/[0.05]" />
                 </div>
-                <div className="text-[11px] text-[#8A8D96]">{player.role}</div>
-                <p className="text-xs text-[#B7BAC3]/80 leading-snug">
-                  {player.note}
-                </p>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : (
+            <div className="divide-y divide-white/[0.06]">
+              {selectedMatch.topPerformers.map((player, idx) => (
+                <div key={idx} className="py-3 first:pt-0.5 last:pb-0 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-white">
+                      {idx + 1}. {player.name}
+                    </span>
+                    <span className="font-mono text-xs font-semibold text-[#D2F865] tabular-nums shrink-0">
+                      +{player.obv.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-[#8A8D96]">{player.role}</div>
+                  <p className="text-xs text-[#B7BAC3]/80 leading-snug">
+                    {player.note}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

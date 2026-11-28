@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect } from "react";
 import { MotionConfig } from "motion/react";
+import { ArrowLeft, History } from "lucide-react";
 import SidebarNav from "../components/insights/SidebarNav";
 import { SlidingTabPanel } from "../components/insights/SlidingSegmentedTabs";
 import WorkspaceHeader from "../components/insights/WorkspaceHeader";
@@ -127,8 +128,7 @@ export default function FootballInsightsDashboard() {
   const [clubContextMatch, setClubContextMatch] = useState(null);
   const [liveFactData, setLiveFactData] = useState(null);
   const [archiveSelectedMatchId, setArchiveSelectedMatchId] = useState(null);
-  const [archiveMatchContext, setArchiveMatchContext] = useState(null);
-  const archiveContextCacheRef = useRef(new Map());
+  const [archiveContextByKey, setArchiveContextByKey] = useState({});
 
   const currentPhase = getMatchdayPhase(countdownSeconds);
 
@@ -138,7 +138,7 @@ export default function FootballInsightsDashboard() {
     setSelectedPlayer(null);
     setClubContextMatch(null);
     setArchiveSelectedMatchId(null);
-    setArchiveMatchContext(null);
+    setLiveSchedule({ live: [], upcoming: [], recent: [] });
     if (validId === "364") {
       setSelectedMatchId(MATCH_LIBRARY[0].id);
     } else {
@@ -242,18 +242,18 @@ export default function FootballInsightsDashboard() {
   })();
 
   const effectiveArchiveMatchId = archiveSelectedMatchId || latestRecentArchiveId;
+  const archiveCacheKey =
+    effectiveArchiveMatchId && String(effectiveArchiveMatchId).startsWith("espn-")
+      ? `${selectedClubId}:${effectiveArchiveMatchId}`
+      : null;
+  const hasCachedArchiveContext = Boolean(
+    archiveCacheKey && archiveContextByKey[archiveCacheKey]
+  );
 
   // Fetch per-match ESPN telemetry for the selected archived match (cached per club+event)
   useEffect(() => {
     if (activeTab !== "match-archives" && activeTab !== "time-machine") return;
-    if (!effectiveArchiveMatchId || !String(effectiveArchiveMatchId).startsWith("espn-")) return;
-
-    const cacheKey = `${selectedClubId}:${effectiveArchiveMatchId}`;
-    const cached = archiveContextCacheRef.current.get(cacheKey);
-    if (cached) {
-      Promise.resolve(cached).then((data) => setArchiveMatchContext(data));
-      return;
-    }
+    if (!archiveCacheKey || !effectiveArchiveMatchId || hasCachedArchiveContext) return;
 
     let cancelled = false;
     fetch(
@@ -264,8 +264,10 @@ export default function FootballInsightsDashboard() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && data && !data.error) {
-          archiveContextCacheRef.current.set(cacheKey, data);
-          setArchiveMatchContext(data);
+          setArchiveContextByKey((prev) => ({
+            ...prev,
+            [archiveCacheKey]: data,
+          }));
         }
       })
       .catch((err) => console.error("Error fetching archived match context:", err));
@@ -273,7 +275,13 @@ export default function FootballInsightsDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, selectedClubId, effectiveArchiveMatchId]);
+  }, [
+    activeTab,
+    selectedClubId,
+    effectiveArchiveMatchId,
+    archiveCacheKey,
+    hasCachedArchiveContext,
+  ]);
 
   // Pre-match countdown ticker
   useEffect(() => {
@@ -365,7 +373,10 @@ export default function FootballInsightsDashboard() {
 
     if (
       clubContextMatch &&
-      String(clubContextMatch.teamId) === String(selectedClubId)
+      String(clubContextMatch.teamId) === String(selectedClubId) &&
+      (!selectedMatchId ||
+        !String(selectedMatchId).startsWith("espn-") ||
+        clubContextMatch.id === selectedMatchId)
     ) {
       return clubContextMatch;
     }
@@ -388,7 +399,11 @@ export default function FootballInsightsDashboard() {
       liveFactData && String(liveFactData.teamId) === String(selectedClubId)
         ? liveFactData
         : null;
+    const isExplicitRecentSelection = Boolean(
+      targetFixture && targetFixture.isUpcoming === false && !targetFixture.isLive
+    );
     const liveOverride =
+      !isExplicitRecentSelection &&
       clubLiveFactData?.activeLiveMatch &&
       (!targetFixture ||
         targetFixture.id === clubLiveFactData.activeLiveMatch.id ||
@@ -396,7 +411,10 @@ export default function FootballInsightsDashboard() {
         ? clubLiveFactData.activeLiveMatch
         : null;
     const matchdayOverride =
-      !liveOverride && clubLiveFactData?.matchdayFixture
+      !isExplicitRecentSelection &&
+      !liveOverride &&
+      clubLiveFactData?.matchdayFixture &&
+      (!targetFixture || targetFixture.id === clubLiveFactData.matchdayFixture.id)
         ? clubLiveFactData.matchdayFixture
         : null;
     const isMatchLive = Boolean(targetFixture?.isLive || liveOverride?.isLive);
@@ -404,20 +422,37 @@ export default function FootballInsightsDashboard() {
       liveOverride?.date ||
       matchdayOverride?.date ||
       targetFixture?.date ||
-      clubLiveFactData?.nextFixture?.date ||
+      (!isExplicitRecentSelection ? clubLiveFactData?.nextFixture?.date : null) ||
       null;
     const isTodayUpcoming =
       !isMatchLive &&
+      !isExplicitRecentSelection &&
       Boolean(
         matchdayOverride ||
           (targetFixture?.isUpcoming !== false && isTodayOrTomorrow(rawKickoffIso))
       );
 
-    const oppName = targetFixture?.opponent || matchdayOverride?.awayTeam || "Premier League Opponent";
-    const oppInfo =
-      Object.values(PREMIER_LEAGUE_MANAGERS).find(
-        (c) => c.name.toLowerCase() === oppName.toLowerCase()
-      ) || PREMIER_LEAGUE_MANAGERS["360"];
+    const oppName = targetFixture?.opponent || matchdayOverride?.awayTeam || "Opponent";
+    const oppInfo = Object.values(PREMIER_LEAGUE_MANAGERS).find(
+      (c) => c.name.toLowerCase() === oppName.toLowerCase()
+    ) || {
+      name: oppName,
+      shortName: oppName
+        .replace(/[^A-Za-z ]/g, "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 3)
+        .toUpperCase() || "OPP",
+      stadium: targetFixture?.venue || `${oppName} Stadium`,
+      city: selectedClub.city,
+      capacity: "45,000",
+      mainStand: "Main Stand",
+      anthem: `${oppName} Anthem`,
+      lat: selectedClub.lat,
+      lon: selectedClub.lon,
+    };
 
     const isHome = targetFixture?.isHome ?? true;
     const homeInfo = isHome ? selectedClub : oppInfo;
@@ -587,8 +622,49 @@ export default function FootballInsightsDashboard() {
         getCalendarDayDiff(matchdayKickoffIso) === 1)
   );
 
+  const currentScoreboardMatchId =
+    clubLiveFactData?.activeLiveMatch?.id ||
+    clubLiveFactData?.matchdayFixture?.id ||
+    clubLiveFactData?.recentFullTimeMatch?.id ||
+    null;
+
+  const isViewingArchivedMatchInCentre = Boolean(
+    activeMatch?.type === "RECENT" &&
+      activeMatch?.id &&
+      activeMatch.id !== currentScoreboardMatchId
+  );
+
+  const defaultCurrentMatchId =
+    clubLiveFactData?.activeLiveMatch?.id ||
+    liveSchedule.live?.[0]?.id ||
+    clubLiveFactData?.matchdayFixture?.id ||
+    liveSchedule.upcoming?.[0]?.id ||
+    clubLiveFactData?.recentFullTimeMatch?.id ||
+    liveSchedule.recent?.[liveSchedule.recent.length - 1]?.id ||
+    MATCH_LIBRARY[0].id;
+
+  const handleReturnToCurrentMatchday = () => {
+    const cached = archiveContextByKey[`${selectedClubId}:${defaultCurrentMatchId}`] || null;
+    setClubContextMatch(cached);
+    setSelectedMatchId(defaultCurrentMatchId);
+    setSelectedPlayer(null);
+  };
+
+  const handleSelectMatchInCentre = (matchId) => {
+    const cached = archiveContextByKey[`${selectedClubId}:${matchId}`] || null;
+    if (cached) {
+      setClubContextMatch(cached);
+    } else if (clubContextMatch && clubContextMatch.id !== matchId) {
+      setClubContextMatch(null);
+    }
+    setSelectedMatchId(matchId);
+    setSelectedPlayer(null);
+  };
+
   const lineupStatus =
-    activeMatch?.type === "MATCHDAY" || activeMatch?.isMatchday || isMatchdayOrDayBefore
+    activeMatch?.type === "RECENT"
+      ? "confirmed"
+      : activeMatch?.type === "MATCHDAY" || activeMatch?.isMatchday || isMatchdayOrDayBefore
       ? isLineupConfirmed(currentPhase.id)
         ? "confirmed"
         : "predicted"
@@ -646,21 +722,54 @@ export default function FootballInsightsDashboard() {
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
               {/* Main Left-Centre 8/9 Cols: Live / Matchday Countdown Scoreboard + Hero Pitch Visualisation + 4 Stacked Atmospheric KPI Deck */}
               <div className="xl:col-span-8 2xl:col-span-9 space-y-6 min-w-0">
-                {shouldShowScoreboard && (
-                  <LiveScoreboard
-                    activeMatch={
-                      matchdayKickoffIso
-                        ? {
-                            ...activeMatch,
-                            kickoffIso: activeMatch?.kickoffIso || matchdayKickoffIso,
-                            isMatchdayToday: isMatchdayOrDayBefore && !isDayBeforeMatch,
-                            isDayBeforeMatch,
-                          }
-                        : activeMatch
-                    }
-                    selectedClub={selectedClub}
-                    initialLiveFactData={clubLiveFactData}
-                  />
+                {isViewingArchivedMatchInCentre ? (
+                  <div className="glass-card px-4 py-3 flex flex-wrap items-center justify-between gap-3 border border-[#D2F865]/20">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#D2F865]/12 border border-[#D2F865]/30 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#D2F865] shrink-0">
+                        <History className="w-3 h-3" />
+                        Archive Replay
+                      </span>
+                      <span className="text-sm font-medium text-white truncate">
+                        {activeMatch.homeTeam}
+                        {activeMatch.score ? (
+                          <span className="mx-2 font-mono text-[#D2F865] tabular-nums">
+                            {activeMatch.score}
+                          </span>
+                        ) : (
+                          <span className="mx-1.5 text-[#8A8D96]">vs</span>
+                        )}
+                        {activeMatch.awayTeam}
+                      </span>
+                      <span className="hidden sm:inline text-xs text-[#8A8D96] truncate">
+                        · {activeMatch.competition} · {activeMatch.date}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleReturnToCurrentMatchday}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.1] text-xs font-medium text-white hover:text-[#D2F865] transition-colors cursor-pointer shrink-0"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      Return to Current Matchday
+                    </button>
+                  </div>
+                ) : (
+                  shouldShowScoreboard && (
+                    <LiveScoreboard
+                      activeMatch={
+                        matchdayKickoffIso
+                          ? {
+                              ...activeMatch,
+                              kickoffIso: activeMatch?.kickoffIso || matchdayKickoffIso,
+                              isMatchdayToday: isMatchdayOrDayBefore && !isDayBeforeMatch,
+                              isDayBeforeMatch,
+                            }
+                          : activeMatch
+                      }
+                      selectedClub={selectedClub}
+                      initialLiveFactData={clubLiveFactData}
+                    />
+                  )
                 )}
 
                 <PitchCanvas
@@ -694,8 +803,7 @@ export default function FootballInsightsDashboard() {
                   activeMatch={activeMatch}
                   selectedMatchId={selectedMatchId}
                   onSelectMatch={(id) => {
-                    setSelectedMatchId(id);
-                    setSelectedPlayer(null);
+                    handleSelectMatchInCentre(id);
                   }}
                   onOpenCalendar={() => setActiveTab("fixtures")}
                   matchdayPhase={currentPhase.id}
@@ -720,13 +828,45 @@ export default function FootballInsightsDashboard() {
 
           {/* ═══ TAB 4: MATCH ARCHIVES ═══ */}
           {(activeTab === "match-archives" || activeTab === "time-machine") && (() => {
-            const syncedArchiveContext =
-              archiveMatchContext &&
-              String(archiveMatchContext.teamId) === String(selectedClubId) &&
-              (!effectiveArchiveMatchId ||
-                archiveMatchContext.id === effectiveArchiveMatchId)
-                ? archiveMatchContext
-                : null;
+            const syncedArchiveContext = archiveCacheKey
+              ? archiveContextByKey[archiveCacheKey] || null
+              : null;
+            const selectedRecentFixture =
+              (liveSchedule.recent || []).find((m) => m.id === effectiveArchiveMatchId) ||
+              null;
+            const selectedArchiveSummary = selectedRecentFixture
+              ? (() => {
+                  const isHome = Boolean(selectedRecentFixture.isHome);
+                  const homeTeam = isHome
+                    ? selectedClub.name
+                    : selectedRecentFixture.opponent;
+                  const awayTeam = isHome
+                    ? selectedRecentFixture.opponent
+                    : selectedClub.name;
+                  const scoreStr =
+                    selectedRecentFixture.homeScore !== null &&
+                    selectedRecentFixture.homeScore !== undefined &&
+                    selectedRecentFixture.awayScore !== null &&
+                    selectedRecentFixture.awayScore !== undefined
+                      ? `${selectedRecentFixture.homeScore} - ${selectedRecentFixture.awayScore}`
+                      : selectedRecentFixture.statusText || null;
+                  return {
+                    id: selectedRecentFixture.id,
+                    teamId: selectedClubId,
+                    type: "RECENT",
+                    clubName: selectedClub.name,
+                    clubShort: selectedClub.shortName,
+                    homeTeam,
+                    awayTeam,
+                    opponent: selectedRecentFixture.opponent,
+                    title: `${homeTeam} vs ${awayTeam}`,
+                    score: scoreStr,
+                    competition: selectedRecentFixture.competition || "Premier League",
+                    venue: selectedRecentFixture.venue || selectedClub.stadium,
+                    shots: [],
+                  };
+                })()
+              : null;
             const isLoadingArchiveContext = Boolean(
               effectiveArchiveMatchId &&
                 String(effectiveArchiveMatchId).startsWith("espn-") &&
@@ -736,7 +876,7 @@ export default function FootballInsightsDashboard() {
             return (
               <div className="space-y-6">
                 <PostMatchTacticalArchive
-                  match={syncedArchiveContext || activeMatch}
+                  match={syncedArchiveContext || selectedArchiveSummary}
                   selectedClub={selectedClub}
                   isLoading={isLoadingArchiveContext}
                 />
@@ -747,10 +887,13 @@ export default function FootballInsightsDashboard() {
                   selectedArchiveMatchId={effectiveArchiveMatchId}
                   onSelectArchiveMatch={(id) => setArchiveSelectedMatchId(id)}
                   archiveMatchContext={syncedArchiveContext}
+                  archiveContextByKey={archiveContextByKey}
                   isLoadingContext={isLoadingArchiveContext}
                   onOpenInMatchCentre={(matchId) => {
-                    setSelectedMatchId(matchId);
-                    setSelectedPlayer(null);
+                    handleSelectMatchInCentre(matchId);
+                    if (overlayMode === "hub") {
+                      setOverlayMode("pass");
+                    }
                     setActiveTab("boot-room");
                     if (typeof window !== "undefined") {
                       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -775,8 +918,7 @@ export default function FootballInsightsDashboard() {
               selectedClub={selectedClub}
               liveSchedule={liveSchedule}
               onSelectFixture={(id) => {
-                setSelectedMatchId(id);
-                setSelectedPlayer(null);
+                handleSelectMatchInCentre(id);
                 setActiveTab("boot-room");
               }}
             />

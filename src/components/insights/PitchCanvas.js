@@ -59,7 +59,7 @@ export default function PitchCanvas({
 
   const [hoveredPlayer, setHoveredPlayer] = useState(null);
   const [hoveredLink, setHoveredLink] = useState(null);
-  const [selectedShot, setSelectedShot] = useState(null);
+  const [selectedShotId, setSelectedShotId] = useState(null);
   const [showChannels, setShowChannels] = useState(false);
   const [slideDir, setSlideDir] = useState(1);
 
@@ -82,7 +82,7 @@ export default function PitchCanvas({
   })();
   const passLinks = activeMatch?.passLinks || [];
   const shots = activeMatch?.shots || [];
-  const activeShot = selectedShot || shots[0] || null;
+  const activeShot = shots.find((s) => s.id === selectedShotId) || shots[0] || null;
 
   const isLive = activeMatch?.type === "LIVE" || activeMatch?.isLive;
   const isMatchdayPreMatch =
@@ -655,8 +655,8 @@ export default function PitchCanvas({
                       <g
                         key={shot.id}
                         className="cursor-pointer"
-                        onClick={() => setSelectedShot(shot)}
-                        onMouseEnter={() => setSelectedShot(shot)}
+                        onClick={() => setSelectedShotId(shot.id)}
+                        onMouseEnter={() => setSelectedShotId(shot.id)}
                       >
                         {isSelectedShot && (
                           <circle

@@ -550,8 +550,35 @@ export async function GET(request) {
     const isSelectedHome = String(tHome.team?.id || teamId) === String(teamId);
     const oppCompetitor = isSelectedHome ? tAway : tHome;
     const oppTeamId = String(oppCompetitor?.team?.id || (teamId === "364" ? "360" : "364"));
-    const oppName = oppCompetitor?.team?.displayName || (teamId === "364" ? "Manchester United" : "Liverpool");
-    const oppInfo = getTeamManagerInfo(oppTeamId) || getTeamManagerInfo(oppName) || PREMIER_LEAGUE_MANAGERS["360"];
+    const oppName = oppCompetitor?.team?.displayName || (teamId === "364" ? "Opposition" : "Opposition");
+    const oppAbbr =
+      oppCompetitor?.team?.abbreviation ||
+      oppName
+        .replace(/[^A-Za-z ]/g, "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => w[0])
+        .join("")
+        .slice(0, 3)
+        .toUpperCase() ||
+      "OPP";
+    const oppInfo = getTeamManagerInfo(oppTeamId) ||
+      getTeamManagerInfo(oppName) || {
+        id: oppTeamId,
+        name: oppName,
+        shortName: oppAbbr,
+        manager: "Head Coach",
+        formation: "4-3-3",
+        stadium: tComp.venue?.fullName || `${oppName} Stadium`,
+        city: tComp.venue?.address?.city || "Europe",
+        capacity: "45,000",
+        mainStand: "Main Stand",
+        anthem: `${oppName} Anthem`,
+        captain: `${oppName} Captain`,
+        tacticalStyle: "Balanced Structure",
+        lat: 51.5074,
+        lon: -0.1278,
+      };
 
     const isCompleted = Boolean(tComp.status?.type?.completed || tComp.status?.type?.state === "post");
     const isLive = Boolean(tComp.status?.type?.state === "in");
@@ -620,7 +647,8 @@ export async function GET(request) {
       counterPressRegains: 24,
     };
 
-    const statsSummary = targetSummaryData && (isCompleted || isLive) ? targetSummaryData : summaryData;
+    const hasTargetStats = Boolean(targetSummaryData && (isCompleted || isLive));
+    const statsSummary = hasTargetStats ? targetSummaryData : null;
     const rawSelfGoals = parseInt(
       (isSelectedHome ? tHome.score?.displayValue ?? tHome.score : tAway.score?.displayValue ?? tAway.score) ?? "0",
       10
@@ -692,13 +720,18 @@ export async function GET(request) {
       const details = statsSummary.header?.competitions?.[0]?.details || [];
       for (const d of details) {
         if (d.scoringPlay) {
-          const scorerName = d.participants?.[0]?.athlete?.shortName || d.participants?.[0]?.athlete?.displayName || "Scorer";
+          const baseName =
+            d.participants?.[0]?.athlete?.shortName ||
+            d.participants?.[0]?.athlete?.displayName ||
+            "Scorer";
+          const suffix = d.ownGoal ? " (OG)" : d.penaltyKick ? " (P)" : "";
+          const scorerName = `${baseName}${suffix}`;
           const min = d.clock?.displayValue || "45'";
           const isClubGoal = String(d.team?.id) === String(teamId);
           if ((isSelectedHome && isClubGoal) || (!isSelectedHome && !isClubGoal)) {
-            homeScorers.push({ player: scorerName, min });
+            homeScorers.push({ player: scorerName, min, ownGoal: Boolean(d.ownGoal), penalty: Boolean(d.penaltyKick) });
           } else {
-            awayScorers.push({ player: scorerName, min });
+            awayScorers.push({ player: scorerName, min, ownGoal: Boolean(d.ownGoal), penalty: Boolean(d.penaltyKick) });
           }
         }
       }
@@ -712,12 +745,24 @@ export async function GET(request) {
       const clubGoalEvents = [];
       for (const ev of keyEvents) {
         if (ev?.scoringPlay && String(ev.team?.id) === String(teamId)) {
-          const pName = ev.participants?.[0]?.athlete?.displayName || ev.participants?.[0]?.athlete?.shortName || clubInfo.captain;
+          const pName =
+            ev.participants?.[0]?.athlete?.displayName ||
+            ev.participants?.[0]?.athlete?.shortName ||
+            clubInfo.captain;
           const min = ev.clock?.displayValue || "45'";
           const text = String(ev.text || "");
-          clubGoalEvents.push({ player: pName, min, text, ownGoal: Boolean(ev.ownGoal), penalty: Boolean(ev.penaltyKick) });
-          if (!goalMinutesByPlayer.has(pName)) goalMinutesByPlayer.set(pName, []);
-          goalMinutesByPlayer.get(pName).push(min);
+          const isOwnGoal = Boolean(ev.ownGoal || /own goal/i.test(text));
+          clubGoalEvents.push({
+            player: pName,
+            min,
+            text,
+            ownGoal: isOwnGoal,
+            penalty: Boolean(ev.penaltyKick || /penalty/i.test(text)),
+          });
+          if (!isOwnGoal) {
+            if (!goalMinutesByPlayer.has(pName)) goalMinutesByPlayer.set(pName, []);
+            goalMinutesByPlayer.get(pName).push(min);
+          }
         }
       }
 
@@ -827,20 +872,22 @@ export async function GET(request) {
           return { x, y, xG };
         };
 
-        clubGoalEvents.forEach((ev, idx) => {
-          const { x, y, xG } = inferCoordsFromText(ev.text, idx);
-          builtShots.push({
-            id: `goal-${requestedOrFallbackId}-${idx}`,
-            x,
-            y,
-            xG,
-            xg: xG,
-            outcome: "goal",
-            player: ev.player,
-            min: ev.min,
-            desc: ev.text || `Goal scored by ${ev.player} (${ev.min}).`,
+        clubGoalEvents
+          .filter((ev) => !ev.ownGoal)
+          .forEach((ev, idx) => {
+            const { x, y, xG } = inferCoordsFromText(ev.text, idx);
+            builtShots.push({
+              id: `goal-${requestedOrFallbackId}-${idx}`,
+              x,
+              y,
+              xG,
+              xg: xG,
+              outcome: "goal",
+              player: ev.penalty ? `${ev.player} (P)` : ev.player,
+              min: ev.min,
+              desc: ev.text || `Goal scored by ${ev.player} (${ev.min}).`,
+            });
           });
-        });
 
         // Add real saved & off-target attempts from players who actually recorded shots in the boxscore
         const nonGoalShooters = scoredPlayers
@@ -906,7 +953,7 @@ export async function GET(request) {
     const wingerL = findByPos(["LW", "LAM", "LM", "LWB", "LST"], 10);
     const centerBack = findByPos(["LCB", "RCB", "CB"], 3);
 
-    if (realShots.length === 0) {
+    if (realShots.length === 0 && !isCompleted) {
       realShots = [
         {
           id: `shot-${teamId}-1`,
