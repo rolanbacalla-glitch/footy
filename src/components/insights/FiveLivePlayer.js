@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import Hls from "hls.js";
 import { Radio, Play, Square, ExternalLink } from "lucide-react";
 
 const FIVE_LIVE_STREAM_URL =
@@ -10,24 +11,78 @@ const FIVE_LIVE_WEB_URL =
 
 export default function FiveLivePlayer() {
   const audioRef = useRef(null);
+  const hlsRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasError, setHasError] = useState(false);
+
+  const destroyHls = () => {
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      destroyHls();
+    };
+  }, []);
+
+  const stopPlayback = () => {
+    const audio = audioRef.current;
+    if (audio) {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+    }
+    destroyHls();
+    setIsPlaying(false);
+  };
 
   const togglePlay = async () => {
     const audio = audioRef.current;
     if (!audio) return;
 
     if (isPlaying) {
-      audio.pause();
-      setIsPlaying(false);
+      stopPlayback();
       return;
     }
 
     setHasError(false);
+    destroyHls();
+
     try {
-      await audio.play();
-      setIsPlaying(true);
+      if (Hls.isSupported()) {
+        const hls = new Hls({ enableWorker: true, lowLatencyMode: true });
+        hlsRef.current = hls;
+
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data?.fatal) {
+            destroyHls();
+            setHasError(true);
+            setIsPlaying(false);
+          }
+        });
+
+        hls.loadSource(FIVE_LIVE_STREAM_URL);
+        hls.attachMedia(audio);
+        await new Promise((resolve, reject) => {
+          hls.once(Hls.Events.MANIFEST_PARSED, resolve);
+          hls.once(Hls.Events.ERROR, (_e, data) => {
+            if (data?.fatal) reject(new Error("HLS stream error"));
+          });
+        });
+        await audio.play();
+        setIsPlaying(true);
+      } else if (audio.canPlayType("application/vnd.apple.mpegurl")) {
+        audio.src = FIVE_LIVE_STREAM_URL;
+        await audio.play();
+        setIsPlaying(true);
+      } else {
+        setHasError(true);
+      }
     } catch {
+      destroyHls();
       setHasError(true);
       setIsPlaying(false);
     }
@@ -37,7 +92,6 @@ export default function FiveLivePlayer() {
     <div className="flex items-center gap-1.5 pl-2.5 pr-1.5 py-1 rounded-full bg-[#0E0F12]/90 border border-white/[0.09] backdrop-blur-xl text-xs font-medium text-white min-h-[44px]">
       <audio
         ref={audioRef}
-        src={FIVE_LIVE_STREAM_URL}
         preload="none"
         onEnded={() => setIsPlaying(false)}
         onError={() => {
