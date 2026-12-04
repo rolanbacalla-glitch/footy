@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { ChevronDown, Check, Search, LogIn, LogOut, User } from "lucide-react";
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
 import ClubBadge from "./ClubBadge";
+import FiveLivePlayer from "./FiveLivePlayer";
 
 const WORKSPACE_META = {
   "boot-room": {
@@ -96,8 +97,9 @@ export default function WorkspaceHeader({
         </p>
       </div>
 
-      {/* Right: Auth Pill + Clean Obsidian Glass Club Selector Pill */}
+      {/* Right: 5 Live (logged-in only) + Auth Pill + Clean Obsidian Glass Club Selector Pill */}
       <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+        {user && <FiveLivePlayer />}
         {user ? (
           <div className="flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-[#0E0F12]/90 border border-white/[0.09] backdrop-blur-xl text-xs font-medium text-white min-h-[44px]">
             <User className="w-3.5 h-3.5 text-[#30D158] shrink-0" />
