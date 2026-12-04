@@ -169,8 +169,13 @@ export default function ClubBadge({
         loading="lazy"
         decoding="async"
         onError={() => setImgFailed(true)}
-        style={{ width: dims.width, height: dims.height }}
-        className={`object-contain shrink-0 select-none drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)] ${className}`}
+        style={{
+          width: dims.width,
+          height: dims.height,
+          filter:
+            "drop-shadow(0 0 1px rgba(255,255,255,0.95)) drop-shadow(0 3px 10px rgba(0,0,0,0.45))",
+        }}
+        className={`object-contain shrink-0 select-none ${className}`}
       />
     );
   }
