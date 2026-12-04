@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { ChevronDown, Check, Search } from "lucide-react";
+import { ChevronDown, Check, Search, LogIn, LogOut, User } from "lucide-react";
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
 import ClubBadge from "./ClubBadge";
 
@@ -40,6 +40,9 @@ export default function WorkspaceHeader({
   activeTab,
   selectedClubId,
   setSelectedClubId,
+  user = null,
+  onOpenAuthModal,
+  onLogout,
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -93,8 +96,36 @@ export default function WorkspaceHeader({
         </p>
       </div>
 
-      {/* Right: Clean Obsidian Glass Club Selector Pill (Matches reference "iOS App Project ⌄") */}
-      <div className="relative w-full sm:w-auto shrink-0" ref={dropdownRef}>
+      {/* Right: Auth Pill + Clean Obsidian Glass Club Selector Pill */}
+      <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+        {user ? (
+          <div className="flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-[#0E0F12]/90 border border-white/[0.09] backdrop-blur-xl text-xs font-medium text-white min-h-[44px]">
+            <User className="w-3.5 h-3.5 text-[#30D158] shrink-0" />
+            <span className="truncate max-w-[110px]">
+              {user.name || user.email}
+            </span>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign out"
+              aria-label="Sign out"
+              className="p-1.5 rounded-full text-[#8A8D96] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenAuthModal}
+            className="min-h-[44px] flex items-center gap-2 px-4 py-2 rounded-full bg-[#0E0F12]/90 hover:bg-[#16181D] border border-white/[0.09] hover:border-white/[0.16] backdrop-blur-xl text-sm font-medium text-white transition-all cursor-pointer shrink-0"
+          >
+            <LogIn className="w-4 h-4 text-[#FF2636]" />
+            <span>Sign in</span>
+          </button>
+        )}
+
+      <div className="relative flex-1 sm:flex-initial sm:w-auto shrink-0" ref={dropdownRef}>
         <button
           type="button"
           onClick={() => setIsOpen((prev) => !prev)}
@@ -190,6 +221,7 @@ export default function WorkspaceHeader({
             </div>
           </div>
         )}
+      </div>
       </div>
     </header>
   );

@@ -6,6 +6,7 @@ import { ArrowLeft, History } from "lucide-react";
 import SidebarNav from "../components/insights/SidebarNav";
 import { SlidingTabPanel } from "../components/insights/SlidingSegmentedTabs";
 import WorkspaceHeader from "../components/insights/WorkspaceHeader";
+import AuthModal from "../components/insights/AuthModal";
 import LiveMatchTicker from "../components/insights/LiveMatchTicker";
 import LiveScoreboard from "../components/insights/LiveScoreboard";
 import PitchCanvas from "../components/insights/PitchCanvas";
@@ -115,6 +116,50 @@ export default function FootballInsightsDashboard() {
     PREMIER_LEAGUE_MANAGERS[selectedClubId] || PREMIER_LEAGUE_MANAGERS["364"];
 
   const [selectedMatchId, setSelectedMatchId] = useState(MATCH_LIBRARY[0].id);
+  const [user, setUser] = useState(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/auth/session")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.authenticated || !data?.user) return;
+        setUser(data.user);
+        if (
+          data.user.favourite_club &&
+          PREMIER_LEAGUE_MANAGERS[data.user.favourite_club]
+        ) {
+          setSelectedClubIdState(data.user.favourite_club);
+        }
+      })
+      .catch(() => {
+        // Offline or PocketBase unavailable; keep guest mode
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAuthSuccess = (authenticatedUser) => {
+    setUser(authenticatedUser);
+    if (
+      authenticatedUser?.favourite_club &&
+      PREMIER_LEAGUE_MANAGERS[authenticatedUser.favourite_club]
+    ) {
+      setSelectedClubId(authenticatedUser.favourite_club);
+    }
+  };
+
+  const handleLogout = async () => {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Ignore network errors on sign out
+    } finally {
+      setUser(null);
+    }
+  };
   const [overlayMode, setOverlayMode] = useState("pass"); // "pass" | "heat" | "shots" | "hub"
   const [selectedPlayer, setSelectedPlayer] = useState(null);
   const [countdownSeconds, setCountdownSeconds] = useState(() => {
@@ -699,6 +744,15 @@ export default function FootballInsightsDashboard() {
             activeTab={activeTab}
             selectedClubId={selectedClubId}
             setSelectedClubId={setSelectedClubId}
+            user={user}
+            onOpenAuthModal={() => setIsAuthModalOpen(true)}
+            onLogout={handleLogout}
+          />
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            onClose={() => setIsAuthModalOpen(false)}
+            onAuthSuccess={handleAuthSuccess}
+            defaultClubId={selectedClubId}
           />
 
           {/* Shared Multi-Match Live Ticker (Final Day & European Matchnights) */}
