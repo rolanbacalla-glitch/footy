@@ -5,7 +5,7 @@ import Hls from "hls.js";
 import { Radio, Play, Square, ExternalLink } from "lucide-react";
 
 const FIVE_LIVE_STREAM_URL =
-  "https://as-hls-uk-live.akamaized.net/pool_904/live/uk/bbc_radio_five_live/bbc_radio_five_live.isml/bbc_radio_five_live-audio=96000.norewind.m3u8";
+  "https://as-hls-ww-live.akamaized.net/pool_89021708/live/ww/bbc_radio_five_live/bbc_radio_five_live.isml/bbc_radio_five_live-audio%3d96000.norewind.m3u8";
 const FIVE_LIVE_WEB_URL =
   "https://www.bbc.co.uk/sounds/play/live:bbc_radio_five_live";
 
