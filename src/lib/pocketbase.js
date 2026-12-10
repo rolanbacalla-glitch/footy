@@ -1,6 +1,6 @@
 import PocketBase from 'pocketbase';
 
-const DEFAULT_POCKETBASE_URL = 'http://127.0.0.1:8090';
+const DEFAULT_POCKETBASE_URL = 'https://pb.rolanbacalla.online';
 const DEFAULT_HEALTH_TIMEOUT_MS = 1600;
 
 let browserClient = null;
