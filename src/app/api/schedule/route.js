@@ -12,6 +12,9 @@ const CACHE_HEADERS = {
 
 const COMPETITIONS = [
   { code: "PL", slug: "eng.1", label: "Premier League", isEuropean: false },
+  { code: "FAC", slug: "eng.fa", label: "FA Cup", isEuropean: false },
+  { code: "EFL", slug: "eng.league_cup", label: "EFL Cup", isEuropean: false },
+  { code: "CS", slug: "eng.charity", label: "Community Shield", isEuropean: false },
   { code: "UCL", slug: "uefa.champions", label: "UEFA Champions League", isEuropean: true },
   { code: "UEL", slug: "uefa.europa", label: "UEFA Europa League", isEuropean: true },
   { code: "UECL", slug: "uefa.europa.conf", label: "UEFA Conference League", isEuropean: true },
