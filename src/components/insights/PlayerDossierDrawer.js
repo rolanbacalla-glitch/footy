@@ -509,78 +509,108 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
                 {profile.metrics.map((m, idx) => (
                   <div
                     key={idx}
-                    className="py-2.5 first:pt-1 last:pb-1 flex items-center justify-between gap-2"
+                    className="py-2.5 first:pt-1 last:pb-1 space-y-1.5"
                   >
-                    <div>
-                      <span className="text-xs text-white font-medium block">
-                        {m.label}
-                      </span>
-                      <span className="text-[11px] text-[#8A8D96]">
-                        {m.benchmark}
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs text-white font-medium block">
+                          {m.label}
+                        </span>
+                        <span className="text-[11px] text-[#8A8D96]">
+                          {m.benchmark}
+                        </span>
+                      </div>
+                      <span className="font-mono font-semibold text-sm text-[#D2F865] tabular-nums shrink-0">
+                        {m.value}
                       </span>
                     </div>
-                    <span className="font-mono font-semibold text-sm text-[#D2F865] tabular-nums shrink-0">
-                      {m.value}
-                    </span>
+                    {typeof m.pct === "number" && (
+                      <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#D2F865]/80"
+                          style={{ width: `${Math.min(100, Math.max(0, m.pct))}%` }}
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
             </div>
 
-            {liveData?.isLive && (
-              <div className="mt-5 pt-4 border-t border-white/[0.07]">
-                <div className="flex items-center justify-between mb-2.5">
-                  <span className="text-xs font-medium text-white">
-                    {liveData.seasonLabel || "2026/27"} Season Output
-                  </span>
-                  <span className="text-[11px] text-[#D2F865]">Live feed</span>
-                </div>
+            {liveData?.isLive && (() => {
+              const totalStarts = Number(liveData.seasonStarts || 0);
+              const totalGA = Number(liveData.seasonGoals || 0) + Number(liveData.seasonAssists || 0);
+              const gaPerStart = totalStarts > 0 ? (totalGA / totalStarts).toFixed(2) : null;
+              return (
+                <div className="mt-5 pt-4 border-t border-white/[0.07]">
+                  <div className="flex items-center justify-between mb-2.5">
+                    <span className="text-xs font-medium text-white">
+                      {liveData.seasonLabel || "2026/27"} Season Output
+                    </span>
+                    <span className="text-[11px] font-mono text-[#D2F865] tabular-nums">
+                      {gaPerStart ? `${gaPerStart} G+A/S · Live` : "Live feed"}
+                    </span>
+                  </div>
 
-                <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center pb-3 border-b border-white/[0.06]">
-                  <div className="px-1">
-                    <span className="text-[10px] text-[#8A8D96] block">Starts</span>
-                    <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
-                      {liveData.seasonStarts ?? 0}
-                    </span>
+                  <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center pb-3 border-b border-white/[0.06]">
+                    <div className="px-1">
+                      <span className="text-[10px] text-[#8A8D96] block">Starts</span>
+                      <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                        {liveData.seasonStarts ?? 0}
+                      </span>
+                    </div>
+                    <div className="px-1">
+                      <span className="text-[10px] text-[#8A8D96] block">Goals</span>
+                      <span className="font-mono text-sm font-semibold text-[#D2F865] tabular-nums mt-0.5 block">
+                        {liveData.seasonGoals ?? 0}
+                      </span>
+                    </div>
+                    <div className="px-1">
+                      <span className="text-[10px] text-[#8A8D96] block">Assists</span>
+                      <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                        {liveData.seasonAssists ?? 0}
+                      </span>
+                    </div>
+                    <div className="px-1">
+                      <span className="text-[10px] text-[#8A8D96] block">Shots</span>
+                      <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                        {liveData.seasonShots ?? 0}
+                      </span>
+                    </div>
                   </div>
-                  <div className="px-1">
-                    <span className="text-[10px] text-[#8A8D96] block">Goals</span>
-                    <span className="font-mono text-sm font-semibold text-[#D2F865] tabular-nums mt-0.5 block">
-                      {liveData.seasonGoals ?? 0}
-                    </span>
-                  </div>
-                  <div className="px-1">
-                    <span className="text-[10px] text-[#8A8D96] block">Assists</span>
-                    <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
-                      {liveData.seasonAssists ?? 0}
-                    </span>
-                  </div>
-                  <div className="px-1">
-                    <span className="text-[10px] text-[#8A8D96] block">Shots</span>
-                    <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
-                      {liveData.seasonShots ?? 0}
-                    </span>
-                  </div>
-                </div>
 
-                {liveData.competitions?.length > 0 && (
-                  <div className="mt-2.5 divide-y divide-white/[0.05]">
-                    {liveData.competitions.map((comp) => (
-                      <div
-                        key={comp.competition}
-                        className="py-1.5 flex items-center justify-between gap-2 text-[11px]"
-                      >
-                        <span className="text-[#B7BAC3] truncate">{comp.competition}</span>
-                        <span className="font-mono text-[#8A8D96] tabular-nums shrink-0">
-                          {comp.starts}S · {comp.goals}G · {comp.assists}A
-                          {comp.yellows > 0 ? ` · ${comp.yellows}YC` : ""}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
+                  {liveData.competitions?.length > 0 && (
+                    <div className="mt-2.5 divide-y divide-white/[0.05]">
+                      {liveData.competitions.map((comp) => {
+                        const sharePct =
+                          totalStarts > 0 ? Math.round((Number(comp.starts || 0) / totalStarts) * 100) : 0;
+                        return (
+                          <div key={comp.competition} className="py-2 space-y-1">
+                            <div className="flex items-center justify-between gap-2 text-[11px]">
+                              <span className="text-[#D4D6DC] truncate">{comp.competition}</span>
+                              <span className="font-mono text-[#8A8D96] tabular-nums shrink-0">
+                                {comp.starts}S · {comp.goals}G · {comp.assists}A
+                                {comp.shots > 0 ? ` · ${comp.shots}Sh` : ""}
+                                {comp.yellows > 0 ? ` · ${comp.yellows}YC` : ""}
+                                {comp.reds > 0 ? ` · ${comp.reds}RC` : ""}
+                              </span>
+                            </div>
+                            {totalStarts > 0 && (
+                              <div className="h-1 w-full rounded-full bg-white/[0.05] overflow-hidden">
+                                <div
+                                  className="h-full rounded-full bg-[#8BA3F5]/75"
+                                  style={{ width: `${Math.min(100, Math.max(4, sharePct))}%` }}
+                                />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             <div className="mt-5 pt-4 border-t border-white/[0.07] grid grid-cols-3 divide-x divide-white/[0.06] text-center">
               <div className="px-2">

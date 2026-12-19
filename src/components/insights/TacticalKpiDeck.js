@@ -19,6 +19,7 @@ export default function TacticalKpiDeck({
   liveFactData,
   onOpenStandings,
 }) {
+  const [activeWaveIdx, setActiveWaveIdx] = React.useState(null);
   const clubShort =
     selectedClub?.shortName || activeMatch?.clubShort || "LIV";
   const metrics = activeMatch?.metrics || {
@@ -84,6 +85,11 @@ export default function TacticalKpiDeck({
   const waveArea = mappedPts.length
     ? `${wavePath} L ${mappedPts[mappedPts.length - 1].x} 84 L ${mappedPts[0].x} 84 Z`
     : "";
+
+  const activeWavePoint =
+    activeWaveIdx !== null && mappedPts[activeWaveIdx]
+      ? mappedPts[activeWaveIdx]
+      : null;
 
   const isLive = activeMatch?.type === "LIVE" || activeMatch?.isLive;
   const isMatchday =
@@ -262,24 +268,27 @@ export default function TacticalKpiDeck({
           </button>
         </div>
 
-        {/* Right 5 cols: Match Momentum Wave (Direct nod to reference "Project Progress / On Track" lime wave) */}
+        {/* Right 5 cols: Interactive Match Momentum Wave */}
         <div className="lg:col-span-5 glass-tile p-4 flex flex-col justify-between min-h-[124px] overflow-hidden">
           <div className="flex items-center justify-between gap-2 mb-1">
             <span className="text-xs sm:text-[13px] font-medium text-white">
               Match Momentum
             </span>
-            <span className="px-2.5 py-0.5 rounded-md bg-[#D2F865] text-[#0E100C] text-[10px] font-semibold tracking-tight whitespace-nowrap">
-              {momentumStatus}
+            <span className="text-[11px] font-mono text-[#D2F865] tabular-nums whitespace-nowrap">
+              {activeWavePoint
+                ? `${activeWavePoint.min ?? "—"}' · ${activeWavePoint.event || momentumStatus}`
+                : momentumStatus}
             </span>
           </div>
 
-          <div className="relative w-full h-[76px] -mx-1">
+          <div className="relative w-full h-[68px] -mx-1">
             <svg
               role="img"
-              aria-label={`Match momentum spline for ${activeMatch?.title || clubShort}`}
+              aria-label={`Interactive match momentum spline for ${activeMatch?.title || clubShort}`}
               viewBox="0 0 220 84"
               preserveAspectRatio="none"
               className="w-full h-full overflow-visible"
+              onMouseLeave={() => setActiveWaveIdx(null)}
             >
               <defs>
                 <linearGradient id="limeMomentumFill" x1="0" y1="0" x2="0" y2="1">
@@ -297,6 +306,16 @@ export default function TacticalKpiDeck({
                   />
                 </filter>
               </defs>
+              {/* HT reference line */}
+              <line
+                x1="110"
+                y1="10"
+                x2="110"
+                y2="82"
+                stroke="rgba(255,255,255,0.16)"
+                strokeWidth="0.9"
+                strokeDasharray="2.5,2.5"
+              />
               {waveArea && <path d={waveArea} fill="url(#limeMomentumFill)" />}
               {wavePath && (
                 <path
@@ -308,7 +327,35 @@ export default function TacticalKpiDeck({
                   filter="url(#limeWaveGlow)"
                 />
               )}
+              {mappedPts.map((p, idx) => {
+                const isSelected = activeWavePoint === p;
+                return (
+                  <g
+                    key={idx}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setActiveWaveIdx(idx)}
+                    onClick={() => setActiveWaveIdx(idx)}
+                  >
+                    <rect x={p.x - 16} y="0" width="32" height="84" fill="transparent" />
+                    {(p.isGoal || isSelected) && (
+                      <circle
+                        cx={p.x}
+                        cy={p.y}
+                        r={p.isGoal ? "3.8" : "3"}
+                        fill={p.isGoal ? "#FF6B76" : "#FFFFFF"}
+                        stroke="#0B0C0F"
+                        strokeWidth="1"
+                      />
+                    )}
+                  </g>
+                );
+              })}
             </svg>
+          </div>
+          <div className="flex items-center justify-between text-[10px] font-mono text-[#6F727C] tabular-nums pt-1">
+            <span>0&apos;</span>
+            <span>45&apos; HT</span>
+            <span>90&apos;</span>
           </div>
         </div>
       </div>

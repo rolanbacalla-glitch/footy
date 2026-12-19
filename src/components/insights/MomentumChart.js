@@ -21,6 +21,7 @@ export default function MomentumChart({
   selectedPlayer,
   setSelectedPlayer,
 }) {
+  const [activeIdx, setActiveIdx] = React.useState(null);
   const clubName = selectedClub?.name || activeMatch?.clubName || activeMatch?.homeTeam || "Club";
   const stadiumName = selectedClub?.stadium || activeMatch?.venue || "Stadium";
   const managerSurname = (selectedClub?.manager || activeMatch?.selectedManager || "Head Coach").split(" ").slice(-1)[0];
@@ -62,25 +63,28 @@ export default function MomentumChart({
         .sort((a, b) => b.count - a.count)
     : [];
 
-  // Map to SVG coordinates (width: 300, height: 100, zero-line at Y=50)
+  // Map to SVG coordinates (width: 300, height: 100, baseline at Y=82)
   const points = momentumPoints.map((p) => {
-    const x = 15 + (p.min / 90) * 270;
-    const y = 50 - (p.val / 100) * 40;
-    return { ...p, x, y };
+    const x = 15 + (Math.min(Math.max(Number(p.min) || 0, 0), 90) / 90) * 270;
+    const clampedVal = Math.min(Math.max(Number(p.val) || 0, 0), 100);
+    const y = 82 - (clampedVal / 100) * 66;
+    return { ...p, x, y, clampedVal };
   });
+
+  const activePoint =
+    activeIdx !== null && points[activeIdx]
+      ? points[activeIdx]
+      : points.find((p) => p.isGoal) || points.find((p) => p.event) || null;
 
   const pathD = points.reduce((acc, p, idx) => {
     if (idx === 0) return `M ${p.x} ${p.y}`;
     const prev = points[idx - 1];
-    const cx1 = (prev.x + p.x) / 2;
-    const cy1 = prev.y;
-    const cx2 = (prev.x + p.x) / 2;
-    const cy2 = p.y;
-    return `${acc} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p.x} ${p.y}`;
+    const cx = (prev.x + p.x) / 2;
+    return `${acc} C ${cx} ${prev.y}, ${cx} ${p.y}, ${p.x} ${p.y}`;
   }, "");
 
   const areaD = points.length
-    ? `${pathD} L ${points[points.length - 1].x} 50 L ${points[0].x} 50 Z`
+    ? `${pathD} L ${points[points.length - 1].x} 82 L ${points[0].x} 82 Z`
     : "";
 
   const modes = [
@@ -104,13 +108,13 @@ export default function MomentumChart({
                   <h3 className="text-[14px] font-semibold text-white tracking-[-0.015em]">
                     {selectedPlayer.name}
                   </h3>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FF453A]/16 text-[#FF6961] border border-[#FF453A]/28">
-                    {selectedPlayer.pos}
+                  <span className="text-[10px] font-semibold text-[#FF6961]">
+                    · {selectedPlayer.pos}
                   </span>
                 </div>
                 <p className="text-[11px] text-[#EBEBF5]/65 flex items-center gap-1 mt-0.5">
                   <UserCheck className="w-3 h-3 text-white/80" />
-                  Active Pitch Node Telemetry
+                  Active Pitch Node
                 </p>
               </div>
             </div>
@@ -226,16 +230,16 @@ export default function MomentumChart({
         </div>
       </div>
 
-      {/* 2. Match Momentum Wave */}
+      {/* 2. Interactive Attack Momentum Wave */}
       <div className="apple-card rounded-[24px] p-4">
-        <div className="flex items-center justify-between mb-2.5">
+        <div className="flex items-center justify-between mb-2.5 gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-[#FF2636]" strokeWidth={2} />
             <h3 className="text-[13px] font-semibold text-white tracking-[-0.01em]">
-              Match Momentum Wave
+              Attack Momentum
             </h3>
           </div>
-          <span className="text-[10px] text-[#FF2636] font-semibold tabular-nums bg-[#E31B23]/12 px-2.5 py-0.5 rounded-full border border-[#E31B23]/25">
+          <span className="text-[11px] text-[#FF6B76] font-medium tabular-nums">
             {activeMatch?.statusText}
           </span>
         </div>
@@ -243,9 +247,10 @@ export default function MomentumChart({
         <div className="relative w-full h-28 bg-[var(--apple-bg-base)]/90 rounded-[14px] border border-white/[0.08] p-2 flex items-center justify-center overflow-hidden">
           <svg
             role="img"
-            aria-label={`Match momentum chart for ${activeMatch?.title || clubName}`}
+            aria-label={`Interactive attack momentum chart for ${activeMatch?.title || clubName}`}
             viewBox="0 0 300 100"
             className="w-full h-full"
+            onMouseLeave={() => setActiveIdx(null)}
           >
             <defs>
               <linearGradient id="appleMomentumGrad" x1="0" y1="0" x2="0" y2="1">
@@ -255,58 +260,80 @@ export default function MomentumChart({
               </linearGradient>
             </defs>
 
+            {/* 50% balance reference line */}
             <line
               x1="15"
-              y1="50"
+              y1="49"
               x2="285"
-              y2="50"
-              stroke="rgba(235,235,245,0.22)"
-              strokeWidth="0.9"
-              strokeDasharray="3, 3"
+              y2="49"
+              stroke="rgba(235,235,245,0.16)"
+              strokeWidth="0.7"
+              strokeDasharray="2.5, 2.5"
             />
+            {/* Half-time vertical divider at 45' */}
+            <line
+              x1="150"
+              y1="10"
+              x2="150"
+              y2="84"
+              stroke="rgba(235,235,245,0.28)"
+              strokeWidth="0.8"
+              strokeDasharray="2, 2"
+            />
+            {/* Bottom baseline */}
+            <line
+              x1="15"
+              y1="82"
+              x2="285"
+              y2="82"
+              stroke="rgba(235,235,245,0.14)"
+              strokeWidth="0.8"
+            />
+
             {areaD && <path d={areaD} fill="url(#appleMomentumGrad)" />}
             {pathD && (
               <path
                 d={pathD}
                 fill="none"
                 stroke="#FF453A"
-                strokeWidth="2.2"
+                strokeWidth="2.1"
                 strokeLinecap="round"
               />
             )}
 
             {points.map((p, idx) => {
-              if (!p.event) return null;
+              const isSelected = activePoint === p;
               return (
-                <g key={idx} className="group cursor-pointer">
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={p.isGoal ? "3.8" : "2.6"}
-                    fill={p.isGoal ? "#FF2636" : "#FFFFFF"}
-                    stroke="#000000"
-                    strokeWidth="0.9"
-                  />
-                  <line
-                    x1={p.x}
-                    y1={p.y}
-                    x2={p.x}
-                    y2="88"
-                    stroke="#EBEBF5"
-                    strokeOpacity="0.16"
-                    strokeDasharray="1.5, 2"
-                  />
-                  <text
-                    x={p.x}
-                    y={p.isGoal ? p.y - 7 : p.y - 5.5}
-                    textAnchor="middle"
-                    fill={p.isGoal ? "#FF2636" : "#F5F5F7"}
-                    fontSize="7"
-                    fontWeight="600"
-                    className="select-none"
-                  >
-                    {p.event}
-                  </text>
+                <g
+                  key={idx}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onClick={() => setActiveIdx(idx)}
+                >
+                  {/* Generous invisible hit area */}
+                  <rect x={p.x - 14} y="0" width="28" height="100" fill="transparent" />
+                  {(p.event || isSelected) && (
+                    <line
+                      x1={p.x}
+                      y1={p.y}
+                      x2={p.x}
+                      y2="82"
+                      stroke={p.isGoal ? "#FF2636" : "#EBEBF5"}
+                      strokeOpacity={isSelected ? "0.45" : "0.18"}
+                      strokeWidth={isSelected ? "1" : "0.7"}
+                      strokeDasharray="1.5, 2"
+                    />
+                  )}
+                  {(p.event || isSelected) && (
+                    <circle
+                      cx={p.x}
+                      cy={p.y}
+                      r={p.isGoal ? "4.2" : isSelected ? "3.6" : "2.6"}
+                      fill={p.isGoal ? "#FF2636" : "#FFFFFF"}
+                      stroke="#0B0C0F"
+                      strokeWidth="1"
+                    />
+                  )}
                 </g>
               );
             })}
@@ -318,6 +345,27 @@ export default function MomentumChart({
           <span>45&apos; HT</span>
           <span>90&apos; Full-time</span>
         </div>
+
+        {/* Clean non-overlapping readout bar for hovered / key momentum event */}
+        {activePoint && (
+          <div className="mt-2.5 pt-2.5 border-t border-white/[0.06] flex items-center justify-between gap-2 text-xs min-h-[24px]">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-mono font-semibold text-white tabular-nums shrink-0">
+                {activePoint.min}&apos;
+              </span>
+              <span
+                className={`truncate ${
+                  activePoint.isGoal ? "text-[#FF6B76] font-semibold" : "text-[#B7BAC3]"
+                }`}
+              >
+                {activePoint.event || "Momentum phase"}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] text-[#8A8D96] tabular-nums shrink-0">
+              {activePoint.clampedVal} idx
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 3. Key Match Science Indicators (OKX High-Contrast Metric Grid) */}
@@ -350,14 +398,9 @@ export default function MomentumChart({
 
           {/* Metric 2: Field Tilt */}
           <div className="pb-3 border-b border-white/[0.06]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#FF4D5A] text-[11px] font-semibold uppercase tracking-[0.05em] block">
-                Field Tilt
-              </span>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-white/70">
-                Dominance
-              </span>
-            </div>
+            <span className="text-[#FF6B76] text-[11px] font-medium block">
+              Field Tilt
+            </span>
             <div className="flex items-baseline gap-1 mt-1">
               <span className="text-[22px] font-bold tracking-tight text-white tabular-nums">
                 {metrics.fieldTilt}%

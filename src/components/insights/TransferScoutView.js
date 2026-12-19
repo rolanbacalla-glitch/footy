@@ -350,12 +350,39 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
     .map((p) => `${p.x},${p.y}`)
     .join(" ");
 
-  const filteredCandidates = targetList.filter(
-    (p) =>
-      p.pressing >= minPressing &&
-      p.age <= maxAge &&
-      p.progPasses >= minProgPasses
-  );
+  const computeSimilarity = (candidate, benchmark) => {
+    if (!candidate?.stats || !benchmark?.stats) return 0;
+    const totalDiff = RADAR_AXES.reduce(
+      (sum, axis) =>
+        sum + Math.abs((candidate.stats[axis.key] ?? 0) - (benchmark.stats[axis.key] ?? 0)),
+      0
+    );
+    const meanDiff = totalDiff / RADAR_AXES.length;
+    return Math.max(50, Math.min(99, Math.round(100 - meanDiff)));
+  };
+
+  const resetFilters = () => {
+    setMinPressing(7.5);
+    setMaxAge(26);
+    setMinProgPasses(7.0);
+  };
+
+  const filtersModified = minPressing !== 7.5 || maxAge !== 26 || minProgPasses !== 7.0;
+
+  const filteredCandidates = targetList
+    .filter(
+      (p) =>
+        p.pressing >= minPressing &&
+        p.age <= maxAge &&
+        p.progPasses >= minProgPasses
+    )
+    .map((p) => ({
+      ...p,
+      dynamicSimilarity: computeSimilarity(p, benchmarkPlayer),
+    }))
+    .sort((a, b) => b.dynamicSimilarity - a.dynamicSimilarity);
+
+  const activeSimilarity = computeSimilarity(targetPlayer, benchmarkPlayer);
 
   return (
     <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -418,8 +445,8 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
               <h2 className="font-display text-base font-semibold text-white">
                 6-Axis Tactical Percentile Radar
               </h2>
-              <p className="text-xs text-[#8A8D96] mt-0.5">
-                Head-to-head profile overlay (0–100 percentile scale)
+              <p className="text-xs text-[#8A8D96] mt-0.5 tabular-nums">
+                {activeSimilarity}% profile similarity · Modeled benchmark overlay (0–100 scale)
               </p>
             </div>
             <div className="flex items-center gap-4 text-xs">
@@ -528,7 +555,7 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
             })}
           </svg>
 
-          {/* Attribute Delta Grid */}
+          {/* Attribute Delta Grid with FBref-style dual percentile bars */}
           <div className="w-full mt-6 pt-5 border-t border-white/[0.06] grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4">
             {RADAR_AXES.map((axis) => {
               const targetVal = targetPlayer.stats[axis.key];
@@ -537,12 +564,12 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
               return (
                 <div
                   key={axis.key}
-                  className="py-1.5 border-b border-white/[0.05]"
+                  className="py-1.5 border-b border-white/[0.05] space-y-1.5"
                 >
                   <div className="text-[11px] text-[#8A8D96] truncate">
                     {axis.label}
                   </div>
-                  <div className="flex items-baseline justify-between mt-1.5">
+                  <div className="flex items-baseline justify-between">
                     <span className="font-mono text-xs tabular-nums">
                       <span className="text-[#D2F865] font-semibold">
                         {targetVal}
@@ -562,19 +589,49 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
                       {delta > 0 ? `+${delta}` : delta}
                     </span>
                   </div>
+                  <div className="space-y-1 pt-0.5">
+                    <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#D2F865]"
+                        style={{ width: `${Math.min(100, Math.max(0, targetVal))}%` }}
+                      />
+                    </div>
+                    <div className="h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-[#637AE0]"
+                        style={{ width: `${Math.min(100, Math.max(0, benchVal))}%` }}
+                      />
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
+          {!isLfc && (
+            <p className="w-full mt-4 text-[11px] text-[#6F727C]">
+              Note: {clubShort} squad benchmarks reflect illustrative modeled profiles derived from positional roles rather than live tracking feeds.
+            </p>
+          )}
         </div>
       </div>
 
       {/* Right 4 Cols: Recruitment Filters & Qualified Shortlist */}
       <div className="xl:col-span-4 space-y-5">
         <div className="glass-card p-5 space-y-4">
-          <h3 className="font-display text-sm font-semibold text-white">
-            {clubShort} Recruitment Filters
-          </h3>
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-white">
+              {clubShort} Recruitment Filters
+            </h3>
+            {filtersModified && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[11px] text-[#D2F865] hover:underline cursor-pointer"
+              >
+                Reset
+              </button>
+            )}
+          </div>
 
           <div className="space-y-4 text-xs">
             <div>
@@ -653,8 +710,15 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
           </div>
 
           {filteredCandidates.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#8A8D96]">
-              No candidates match these thresholds. Ease the sliders above.
+            <div className="py-8 text-center text-xs text-[#8A8D96] space-y-2.5">
+              <p>No candidates match these thresholds.</p>
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-[#D2F865] hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
             </div>
           ) : (
             <div className="divide-y divide-white/[0.05]">
@@ -696,7 +760,7 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
                           </span>
                         </span>
                         <span className="font-mono text-xs font-semibold text-[#D2F865] tabular-nums shrink-0">
-                          {candidate.fitScore}% fit
+                          {candidate.dynamicSimilarity}% match
                         </span>
                       </div>
                       <div className="flex items-center justify-between text-xs text-[#8A8D96] mt-1 pl-3.5">

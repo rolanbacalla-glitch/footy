@@ -43,19 +43,29 @@ export async function GET() {
 
       const managerInfo = getTeamManagerInfo(team.id || team.displayName);
 
+      const played = parseInt(getStat("gamesPlayed"), 10) || 0;
+      const points = parseInt(getStat("points"), 10) || 0;
+      const rankChangeRaw = parseInt(getStat("rankChange"), 10);
+      const deductionsRaw = getStat("deductions");
+      const deductions = deductionsRaw !== "" && deductionsRaw !== 0 ? parseInt(deductionsRaw, 10) || 0 : 0;
+
       return {
         id: team.id,
         rank: parseInt(getStat("rank"), 10),
+        rankChange: Number.isNaN(rankChangeRaw) ? 0 : rankChangeRaw,
+        zoneNote: entry.note?.description || null,
+        deductions,
         name: team.displayName,
         shortName: team.shortDisplayName || team.abbreviation,
-        played: parseInt(getStat("gamesPlayed"), 10),
+        played,
         wins: parseInt(getStat("wins"), 10),
         draws: parseInt(getStat("ties"), 10),
         losses: parseInt(getStat("losses"), 10),
         goalsFor: parseInt(getStat("pointsFor"), 10),
         goalsAgainst: parseInt(getStat("pointsAgainst"), 10),
         goalDiff: parseInt(getStat("pointDifferential"), 10),
-        points: parseInt(getStat("points"), 10),
+        points,
+        ppg: played > 0 ? Number((points / played).toFixed(2)) : 0,
         manager: managerInfo?.manager || "Official Head Coach",
         formation: managerInfo?.formation || "Tactical Setup",
         tacticalStyle: managerInfo?.tacticalStyle || "Premier League System",

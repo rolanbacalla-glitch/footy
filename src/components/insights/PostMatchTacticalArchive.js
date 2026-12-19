@@ -105,6 +105,8 @@ export default function PostMatchTacticalArchive({
     shots[0];
   const totalXg = shots.reduce((acc, s) => acc + (s.xG || 0), 0);
   const totalGoals = shots.filter((s) => s.outcome === "goal").length;
+  const bigChances = shots.filter((s) => (s.xG || 0) >= 0.3).length;
+  const xgPerShot = shots.length > 0 ? totalXg / shots.length : 0;
 
   return (
     <section className="glass-card-deep p-5 sm:p-6">
@@ -131,7 +133,7 @@ export default function PostMatchTacticalArchive({
               : (() => {
                   const finishingDelta = totalGoals - totalXg;
                   const deltaLabel = `${finishingDelta >= 0 ? "+" : ""}${finishingDelta.toFixed(2)} G−xG`;
-                  return `${totalGoals} ${totalGoals === 1 ? "goal" : "goals"} · ${totalXg.toFixed(2)} xG (${deltaLabel}) · Click any shot to inspect`;
+                  return `${totalGoals} ${totalGoals === 1 ? "goal" : "goals"} · ${totalXg.toFixed(2)} xG (${deltaLabel}) · ${xgPerShot.toFixed(2)} xG/shot · ${bigChances} big ${bigChances === 1 ? "chance" : "chances"}`;
                 })()}
           </p>
         </div>
@@ -229,17 +231,19 @@ export default function PostMatchTacticalArchive({
                     strokeWidth={isSelected ? "0.55" : "0.25"}
                   />
 
-                  <text
-                    x={shot.x}
-                    y={shot.y + 0.45}
-                    textAnchor="middle"
-                    fill="#0E100C"
-                    fontSize="1.08"
-                    fontWeight="700"
-                    className="pointer-events-none select-none font-mono"
-                  >
-                    {shot.xG.toFixed(2)}
-                  </text>
+                  {shot.xG >= 0.15 && (
+                    <text
+                      x={shot.x}
+                      y={shot.y + 0.45}
+                      textAnchor="middle"
+                      fill="#0E100C"
+                      fontSize="1.08"
+                      fontWeight="700"
+                      className="pointer-events-none select-none font-mono"
+                    >
+                      {shot.xG.toFixed(2)}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -316,10 +320,64 @@ export default function PostMatchTacticalArchive({
           )}
 
           <div className="mt-5 pt-3 border-t border-white/[0.06] text-[11px] text-[#6F727C]">
-            Bubble diameter scales directly with shot probability (xG)
+            Bubble size scales with xG · Big chance = 0.30+ xG
           </div>
         </div>
       </div>
+
+      {/* Interactive Shot Timeline Log (accessible mobile-friendly companion to the pitch map) */}
+      {!isLoading && filteredShots.length > 0 && (
+        <div className="mt-5 pt-4 border-t border-white/[0.06]">
+          <div className="flex items-center justify-between mb-2.5">
+            <span className="text-xs font-medium text-[#8A8D96]">
+              Shot Log ({filteredShots.length})
+            </span>
+            <span className="text-[11px] text-[#6F727C]">
+              Select any shot to highlight on pitch
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+            {filteredShots.map((shot) => {
+              const isSelected = selectedShot?.id === shot.id;
+              const outcomeColor =
+                shot.outcome === "goal"
+                  ? "text-[#D2F865]"
+                  : shot.outcome === "saved"
+                  ? "text-[#F4BA5B]"
+                  : "text-[#F26E7C]";
+              return (
+                <button
+                  key={shot.id}
+                  type="button"
+                  onClick={() => setActiveShotId(shot.id)}
+                  aria-pressed={isSelected}
+                  className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                    isSelected
+                      ? "bg-[#D2F865]/[0.09] border-[#D2F865]/40 text-white"
+                      : "bg-white/[0.02] border-white/[0.06] text-[#B7BAC3] hover:bg-white/[0.05]"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs">
+                      <span className="font-mono font-semibold text-white tabular-nums shrink-0">
+                        {shot.min}
+                      </span>
+                      <span className="truncate font-medium">{shot.player}</span>
+                    </div>
+                    <span className={`text-[10px] capitalize ${outcomeColor}`}>
+                      {shot.outcome}
+                      {shot.xG >= 0.3 ? " · Big chance" : ""}
+                    </span>
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-white tabular-nums shrink-0">
+                    {shot.xG.toFixed(2)} xG
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </section>
   );
 }
