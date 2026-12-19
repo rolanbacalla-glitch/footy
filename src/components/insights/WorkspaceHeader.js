@@ -36,8 +36,8 @@ const WORKSPACE_META = {
     subtitle: "Recruitment radar & pressing profile filters",
   },
   fixtures: {
-    title: "Fixtures & Results",
-    subtitle: "Full-season Premier League & UEFA competition calendar",
+    title: "Club Season Schedule",
+    subtitle: "Month-by-month fixtures & results for your selected club",
   },
 };
 

@@ -104,9 +104,9 @@ export default function SidebarNav({
           <button
             type="button"
             onClick={onOpenCalendar}
-            aria-label="Open full fixture schedule"
+            aria-label={`Open ${selectedClub?.name || "club"} season schedule`}
             aria-current={activeTab === "fixtures" ? "page" : undefined}
-            title="Full Fixture Schedule"
+            title={`${selectedClub?.shortName || "Club"} Season Schedule`}
             className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
               activeTab === "fixtures"
                 ? "bg-[#D2F865] text-[#0E100C] shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_6px_20px_-4px_rgba(210,248,101,0.45)]"
@@ -168,7 +168,7 @@ export default function SidebarNav({
           <button
             type="button"
             onClick={onOpenCalendar}
-            aria-label="Open fixtures calendar"
+            aria-label={`Open ${selectedClub?.name || "club"} season schedule`}
             aria-current={activeTab === "fixtures" ? "page" : undefined}
             className={`w-10 h-10 rounded-xl flex items-center justify-center border cursor-pointer transition-colors ${
               activeTab === "fixtures"

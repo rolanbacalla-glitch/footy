@@ -16,10 +16,15 @@ export default function FixturesView({
   selectedClub,
   liveSchedule,
   onSelectFixture,
+  onOpenAllScores,
 }) {
   const [scope, setScope] = useState("upcoming");
   const [venueFilter, setVenueFilter] = useState("all");
   const [compFilter, setCompFilter] = useState("all");
+
+  const upcomingCount =
+    (liveSchedule?.live?.length || 0) + (liveSchedule?.upcoming?.length || 0);
+  const recentCount = liveSchedule?.recent?.length || 0;
 
   const filteredFixtures = useMemo(() => {
     const live = liveSchedule?.live || [];
@@ -63,8 +68,8 @@ export default function FixturesView({
         <div className="flex flex-wrap items-center gap-2.5">
           <SlidingSegmentedTabs
             tabs={[
-              { id: "upcoming", label: `Upcoming (${upcoming.length})` },
-              { id: "recent", label: `Results (${recent.length})` },
+              { id: "upcoming", label: `Upcoming (${upcomingCount})` },
+              { id: "recent", label: `Results (${recentCount})` },
             ]}
             value={scope}
             onChange={setScope}
@@ -100,9 +105,21 @@ export default function FixturesView({
           />
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-[#8A8D96] font-mono shrink-0">
-          <Calendar className="w-3.5 h-3.5 text-[#D2F865]" />
-          <span>All kick-offs UK (GMT/BST)</span>
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 text-[11px] text-[#8A8D96] font-mono">
+            <Calendar className="w-3.5 h-3.5 text-[#D2F865]" />
+            <span>All kick-offs UK (GMT/BST)</span>
+          </div>
+          {onOpenAllScores && (
+            <button
+              type="button"
+              onClick={onOpenAllScores}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.08] text-xs font-medium text-[#D4D6DC] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>All Teams Today</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       </div>
 

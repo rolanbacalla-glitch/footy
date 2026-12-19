@@ -1001,7 +1001,7 @@ export default function FootballInsightsDashboard() {
             />
           )}
 
-          {/* ═══ TAB 6: FULL-PAGE FIXTURES & RESULTS CALENDAR ═══ */}
+          {/* ═══ TAB 6: CLUB SEASON SCHEDULE ═══ */}
           {activeTab === "fixtures" && (
             <FixturesView
               selectedClub={selectedClub}
@@ -1010,6 +1010,7 @@ export default function FootballInsightsDashboard() {
                 handleSelectMatchInCentre(id);
                 setActiveTab("boot-room");
               }}
+              onOpenAllScores={() => setActiveTab("scores-fixtures")}
             />
           )}
           </SlidingTabPanel>
