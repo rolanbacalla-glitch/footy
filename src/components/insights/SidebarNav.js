@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import {
   Activity,
+  CalendarClock,
   Trophy,
   Newspaper,
   History,
@@ -18,6 +19,7 @@ import { APPLE_SPRING } from "./SlidingSegmentedTabs";
 
 export const NAV_WORKSPACES = [
   { id: "boot-room", label: "Match Centre", icon: Activity },
+  { id: "scores-fixtures", label: "Scores & Fixtures", icon: CalendarClock },
   { id: "standings", label: "League Table", icon: Trophy },
   { id: "club-news", label: "Club News", icon: Newspaper },
   { id: "match-archives", label: "Match Archives", icon: History },
@@ -194,7 +196,7 @@ export default function SidebarNav({
         aria-label="Mobile workspace navigation"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#101114]/94 backdrop-blur-2xl border-t border-white/[0.08] px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
       >
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-6 gap-0.5">
           {NAV_WORKSPACES.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -203,13 +205,15 @@ export default function SidebarNav({
             const shortLabel =
               item.id === "boot-room"
                 ? "Match"
-                : item.id === "standings"
-                  ? "Table"
-                  : item.id === "club-news"
-                    ? "News"
-                    : item.id === "match-archives"
-                      ? "Archive"
-                      : "Scout";
+                : item.id === "scores-fixtures"
+                  ? "Scores"
+                  : item.id === "standings"
+                    ? "Table"
+                    : item.id === "club-news"
+                      ? "News"
+                      : item.id === "match-archives"
+                        ? "Archive"
+                        : "Scout";
 
             return (
               <button

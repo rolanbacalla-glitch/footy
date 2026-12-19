@@ -19,6 +19,7 @@ import TimeMachineView from "../components/insights/TimeMachineView";
 import TransferScoutView from "../components/insights/TransferScoutView";
 import PlayerDossierDrawer from "../components/insights/PlayerDossierDrawer";
 import FixturesView from "../components/insights/FixturesView";
+import ScoresFixturesView from "../components/insights/ScoresFixturesView";
 import Footer from "../components/insights/Footer";
 import {
   MATCHDAY_PHASES,
@@ -30,6 +31,7 @@ import { PREMIER_LEAGUE_MANAGERS } from "../data/premierLeagueManagers";
 
 const VALID_TABS = [
   "boot-room",
+  "scores-fixtures",
   "standings",
   "club-news",
   "match-archives",
@@ -71,6 +73,15 @@ function resolveTabName(raw) {
   if (!raw) return null;
   const clean = String(raw).replace(/^#/, "").toLowerCase().trim();
   if (VALID_TABS.includes(clean)) return clean;
+  if (
+    clean === "scores" ||
+    clean === "scores-fixtures" ||
+    clean === "today" ||
+    clean === "tomorrow" ||
+    clean === "matchday" ||
+    clean === "all-matches"
+  )
+    return "scores-fixtures";
   if (clean === "table" || clean === "league-table") return "standings";
   if (clean === "calendar" || clean === "schedule") return "fixtures";
   if (clean === "time-machine" || clean === "archives" || clean === "archive")
@@ -702,6 +713,25 @@ export default function FootballInsightsDashboard() {
     setSelectedPlayer(null);
   };
 
+  const handleOpenDailyMatch = (clubId, matchId) => {
+    const validClubId = clubId && PREMIER_LEAGUE_MANAGERS[String(clubId)] ? String(clubId) : selectedClubId;
+    if (String(validClubId) !== String(selectedClubId)) {
+      setSelectedClubIdState(validClubId);
+      setArchiveSelectedMatchId(null);
+      setLiveSchedule({ live: [], upcoming: [], recent: [] });
+      try {
+        localStorage.setItem("football_selected_club", validClubId);
+      } catch {
+        // Ignore
+      }
+    }
+    const cached = archiveContextByKey[`${validClubId}:${matchId}`] || null;
+    setClubContextMatch(cached);
+    setSelectedMatchId(matchId);
+    setSelectedPlayer(null);
+    setActiveTab("boot-room");
+  };
+
   const lineupStatus =
     activeMatch?.type === "RECENT"
       ? "confirmed"
@@ -863,7 +893,16 @@ export default function FootballInsightsDashboard() {
             </div>
           )}
 
-          {/* ═══ TAB 2: DEDICATED FULL-WIDTH LEAGUE TABLE ═══ */}
+          {/* ═══ TAB 2: ALL-CLUB DAILY SCORES & FIXTURES ═══ */}
+          {activeTab === "scores-fixtures" && (
+            <ScoresFixturesView
+              selectedClub={selectedClub}
+              onSelectMatch={handleOpenDailyMatch}
+              onOpenClubSchedule={() => setActiveTab("fixtures")}
+            />
+          )}
+
+          {/* ═══ TAB 3: DEDICATED FULL-WIDTH LEAGUE TABLE ═══ */}
           {activeTab === "standings" && (
             <StandingsTable
               selectedClubId={selectedClubId}

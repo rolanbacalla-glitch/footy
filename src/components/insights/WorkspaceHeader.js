@@ -11,6 +11,10 @@ const WORKSPACE_META = {
     title: "Match Centre",
     subtitle: "Live tactical intelligence & spatial telemetry",
   },
+  "scores-fixtures": {
+    title: "Scores & Fixtures",
+    subtitle: "All daily matches across Premier League, domestic cups & UEFA",
+  },
   standings: {
     title: "League Table",
     subtitle: "2026/27 Premier League live standings & form",
