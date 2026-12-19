@@ -18,12 +18,12 @@ export async function GET(request) {
     await refreshAuth(pb);
     const { user } = getCurrentUser(pb);
     const response = NextResponse.json({ authenticated: true, user });
-    response.headers.set('Set-Cookie', exportAuthCookie(pb));
+    response.headers.set('Set-Cookie', exportAuthCookie(pb, request));
     return response;
   } catch {
     pb.authStore.clear();
     const response = NextResponse.json({ authenticated: false, user: null });
-    response.headers.set('Set-Cookie', exportAuthCookie(pb));
+    response.headers.set('Set-Cookie', exportAuthCookie(pb, request));
     return response;
   }
 }

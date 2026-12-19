@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PREMIER_LEAGUE_MANAGERS } from "../../../data/premierLeagueManagers";
+import { extractPreferredDarkLogo } from "../../../lib/clubCrest";
 
 // In-memory per-club cache (10 minutes TTL, capped for persistent Coolify containers)
 const scheduleCache = new Map();
@@ -83,10 +84,7 @@ export async function GET(request) {
         const opponent = isSelectedClubHome ? awayName : homeName;
         const opponentId = isSelectedClubHome ? away.team?.id : home.team?.id;
         const opponentComp = isSelectedClubHome ? away : home;
-        const opponentLogo =
-          opponentComp.team?.logos?.[0]?.href ||
-          opponentComp.team?.logo ||
-          (opponentId ? `https://a.espncdn.com/i/teamlogos/soccer/500/${opponentId}.png` : null);
+        const opponentLogo = extractPreferredDarkLogo(opponentComp.team);
 
         const dateIso = ev.date;
         const state = comp.status?.type?.state || (isUpcoming ? "pre" : "post");

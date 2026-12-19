@@ -22,7 +22,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Spotify Camp Nou",
     "city": "Barcelona",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/83.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/83.png"
   },
   "85": {
     "id": "85",
@@ -38,7 +38,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Balaidos",
     "city": "Vigo",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/85.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/85.png"
   },
   "86": {
     "id": "86",
@@ -54,7 +54,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Santiago Bernabéu",
     "city": "Madrid",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/86.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/86.png"
   },
   "89": {
     "id": "89",
@@ -70,7 +70,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Reale Arena",
     "city": "San Sebastian",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/89.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/89.png"
   },
   "102": {
     "id": "102",
@@ -86,7 +86,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estadio de la Cerámica",
     "city": "Villarreal",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/102.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/102.png"
   },
   "103": {
     "id": "103",
@@ -102,7 +102,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "San Siro",
     "city": "Milano",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/103.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/103.png"
   },
   "104": {
     "id": "104",
@@ -118,7 +118,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stadio Olimpico",
     "city": "Roma",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/104.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/104.png"
   },
   "105": {
     "id": "105",
@@ -134,7 +134,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Gewiss Stadium",
     "city": "Bergamo",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/105.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/105.png"
   },
   "110": {
     "id": "110",
@@ -150,7 +150,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "San Siro",
     "city": "Milano",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/110.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/110.png"
   },
   "111": {
     "id": "111",
@@ -166,7 +166,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Allianz Stadium",
     "city": "Torino",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/111.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/111.png"
   },
   "114": {
     "id": "114",
@@ -182,7 +182,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stadio Diego Armando Maradona",
     "city": "Napoli",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/114.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/114.png"
   },
   "124": {
     "id": "124",
@@ -198,7 +198,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Signal Iduna Park",
     "city": "Aue",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/124.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/124.png"
   },
   "126": {
     "id": "126",
@@ -214,7 +214,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Europa-Park Stadion",
     "city": "Freiburg im Breisgau",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/126.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/126.png"
   },
   "131": {
     "id": "131",
@@ -230,7 +230,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "BayArena",
     "city": "Leverkusen",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/131.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/131.png"
   },
   "132": {
     "id": "132",
@@ -246,7 +246,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Allianz Arena",
     "city": "München",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/132.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/132.png"
   },
   "134": {
     "id": "134",
@@ -262,7 +262,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "MHPArena",
     "city": "Stuttgart",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/134.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/134.png"
   },
   "139": {
     "id": "139",
@@ -278,7 +278,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Johan Cruijff ArenA",
     "city": "Amsterdam",
     "country": "Netherlands",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/139.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/139.png"
   },
   "140": {
     "id": "140",
@@ -294,7 +294,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "AFAS Stadion",
     "city": "Alkmaar",
     "country": "Netherlands",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/140.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/140.png"
   },
   "142": {
     "id": "142",
@@ -310,7 +310,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "De Kuip",
     "city": "Rotterdam",
     "country": "Netherlands",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/142.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/142.png"
   },
   "147": {
     "id": "147",
@@ -326,7 +326,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Goffertstadion",
     "city": "Nijmegen",
     "country": "Netherlands",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/147.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/147.png"
   },
   "148": {
     "id": "148",
@@ -342,7 +342,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Philips Stadion",
     "city": "Eindhoven",
     "country": "Netherlands",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/148.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/148.png"
   },
   "152": {
     "id": "152",
@@ -358,7 +358,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "De Grolsch Veste",
     "city": "Enschede",
     "country": "Netherlands",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/152.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/152.png"
   },
   "160": {
     "id": "160",
@@ -374,7 +374,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Parc des Princes",
     "city": "Paris",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/160.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/160.png"
   },
   "166": {
     "id": "166",
@@ -390,7 +390,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Decathlon Arena - Stade Pierre-Mauroy",
     "city": "Lille",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/166.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/166.png"
   },
   "167": {
     "id": "167",
@@ -406,7 +406,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Groupama Stadium",
     "city": "Lyon",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/167.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/167.png"
   },
   "169": {
     "id": "169",
@@ -422,7 +422,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Roazhon Park",
     "city": "Rennes",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/169.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/169.png"
   },
   "174": {
     "id": "174",
@@ -438,7 +438,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stade Louis II",
     "city": "Monaco",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/174.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/174.png"
   },
   "175": {
     "id": "175",
@@ -454,7 +454,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stade Bollaert-Delelis",
     "city": "Lens",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/175.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/175.png"
   },
   "176": {
     "id": "176",
@@ -470,7 +470,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stade Vélodrome",
     "city": "Marseille",
     "country": "France",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/176.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/176.png"
   },
   "244": {
     "id": "244",
@@ -486,7 +486,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estadio La Cartuja",
     "city": "Sevilla",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/244.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/244.png"
   },
   "256": {
     "id": "256",
@@ -502,7 +502,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Celtic Park",
     "city": "Glasgow",
     "country": "Scotland",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/256.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/256.png"
   },
   "262": {
     "id": "262",
@@ -518,7 +518,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Tynecastle Park",
     "city": "Edinburgh",
     "country": "Scotland",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/262.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/262.png"
   },
   "432": {
     "id": "432",
@@ -534,7 +534,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "RAMS Park",
     "city": "Istanbul",
     "country": "Türkiye",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/432.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/432.png"
   },
   "433": {
     "id": "433",
@@ -550,7 +550,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Generali Arena",
     "city": "Prague",
     "country": "Czechia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/433.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/433.png"
   },
   "435": {
     "id": "435",
@@ -566,7 +566,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Georgios Karaiskakis Stadium",
     "city": "Piraeus",
     "country": "Greece",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/435.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/435.png"
   },
   "436": {
     "id": "436",
@@ -598,7 +598,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estádio do Dragão",
     "city": "Porto",
     "country": "Portugal",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/437.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/437.png"
   },
   "441": {
     "id": "441",
@@ -614,7 +614,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Lotto Park",
     "city": "Brussels",
     "country": "Belgium",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/441.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/441.png"
   },
   "443": {
     "id": "443",
@@ -630,7 +630,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Athens Olympic Stadium",
     "city": "Athens",
     "country": "Greece",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/443.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/443.png"
   },
   "489": {
     "id": "489",
@@ -646,7 +646,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stadion Poljud",
     "city": "Split",
     "country": "Croatia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/489.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/489.png"
   },
   "490": {
     "id": "490",
@@ -662,7 +662,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Vasil Levski National Stadium",
     "city": "Sofia",
     "country": "Bulgaria",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/490.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/490.png"
   },
   "493": {
     "id": "493",
@@ -678,7 +678,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stamford Bridge",
     "city": "London",
     "country": "England",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/493.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/493.png"
   },
   "494": {
     "id": "494",
@@ -694,7 +694,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Fortuna Arena",
     "city": "Prague",
     "country": "Czechia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/494.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/494.png"
   },
   "510": {
     "id": "510",
@@ -710,7 +710,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Viking Stadion",
     "city": "Stavanger",
     "country": "Norway",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/510.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/510.png"
   },
   "521": {
     "id": "521",
@@ -726,7 +726,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Národny Futbalovy Stadión",
     "city": "Bratislava",
     "country": "Slovakia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/521.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/521.png"
   },
   "570": {
     "id": "570",
@@ -742,7 +742,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Jan Breydel Stadium",
     "city": "Brugge",
     "country": "Belgium",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/570.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/570.png"
   },
   "572": {
     "id": "572",
@@ -758,7 +758,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "MCH Arena",
     "city": "Herning",
     "country": "Denmark",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/572.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/572.png"
   },
   "597": {
     "id": "597",
@@ -774,7 +774,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Maksimir Stadium",
     "city": "Zagreb",
     "country": "Croatia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/597.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/597.png"
   },
   "617": {
     "id": "617",
@@ -790,7 +790,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "GSP Stadium",
     "city": "Nicosia",
     "country": "Cyprus",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/617.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/617.png"
   },
   "620": {
     "id": "620",
@@ -822,7 +822,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Groupama Arena",
     "city": "Budapest",
     "country": "Hungary",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/622.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/622.png"
   },
   "887": {
     "id": "887",
@@ -838,7 +838,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "OPAP Arena",
     "city": "Athens",
     "country": "Greece",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/887.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/887.png"
   },
   "909": {
     "id": "909",
@@ -854,7 +854,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Parken Stadium",
     "city": "Copenhagen",
     "country": "Denmark",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/909.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/909.png"
   },
   "936": {
     "id": "936",
@@ -870,7 +870,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Daio Wasabi Stayen Stadium",
     "city": "Sint-Truiden",
     "country": "Belgium",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/936.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/936.png"
   },
   "987": {
     "id": "987",
@@ -886,7 +886,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Arasen Stadion",
     "city": "Lillestrøm",
     "country": "Norway",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/987.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/987.png"
   },
   "997": {
     "id": "997",
@@ -902,7 +902,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Papara Park",
     "city": "Trabzon",
     "country": "Türkiye",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/997.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/997.png"
   },
   "1010": {
     "id": "1010",
@@ -918,7 +918,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Pankritio Stadium",
     "city": "Crete",
     "country": "Greece",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1010.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/1010.png"
   },
   "1068": {
     "id": "1068",
@@ -934,7 +934,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Riyadh Air Metropolitano",
     "city": "Madrid",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1068.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/1068.png"
   },
   "1895": {
     "id": "1895",
@@ -950,7 +950,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Vodafone Park",
     "city": "Istanbul",
     "country": "Türkiye",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1895.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/1895.png"
   },
   "1929": {
     "id": "1929",
@@ -966,7 +966,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estádio da Luz",
     "city": "Lisbon",
     "country": "Portugal",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/1929.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/1929.png"
   },
   "2250": {
     "id": "2250",
@@ -982,7 +982,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estádio José Alvalade",
     "city": "Lisbon",
     "country": "Portugal",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2250.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2250.png"
   },
   "2290": {
     "id": "2290",
@@ -998,7 +998,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Rajko Mitic Stadium",
     "city": "Belgrade",
     "country": "Serbia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2290.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2290.png"
   },
   "2528": {
     "id": "2528",
@@ -1014,7 +1014,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Almaty Ortalyk Stadium",
     "city": "Almaty",
     "country": "Kazakhstan",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2528.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2528.png"
   },
   "2572": {
     "id": "2572",
@@ -1030,7 +1030,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Giuseppe Sinigaglia",
     "city": "Como",
     "country": "Italy",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2572.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2572.png"
   },
   "2790": {
     "id": "2790",
@@ -1046,7 +1046,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Red Bull Arena Salzburg",
     "city": "Salzburg",
     "country": "Austria",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2790.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2790.png"
   },
   "2922": {
     "id": "2922",
@@ -1062,7 +1062,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estadio Coliseum",
     "city": "Getafe",
     "country": "Spain",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2922.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2922.png"
   },
   "2980": {
     "id": "2980",
@@ -1078,7 +1078,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Aspmyra Stadion",
     "city": "Bodø/Glimt",
     "country": "Norway",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2980.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2980.png"
   },
   "2990": {
     "id": "2990",
@@ -1110,7 +1110,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estádio Municipal de Braga",
     "city": "Braga",
     "country": "Portugal",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/2994.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/2994.png"
   },
   "3024": {
     "id": "3024",
@@ -1126,7 +1126,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stockhorn Arena",
     "city": "Thun",
     "country": "Switzerland",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3024.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/3024.png"
   },
   "3101": {
     "id": "3101",
@@ -1142,7 +1142,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Right to Dream Park",
     "city": "Farum",
     "country": "Denmark",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3101.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/3101.png"
   },
   "3362": {
     "id": "3362",
@@ -1158,7 +1158,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stadion Z'dezele",
     "city": "Celje",
     "country": "Slovenia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3362.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/3362.png"
   },
   "3611": {
     "id": "3611",
@@ -1174,7 +1174,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Ghelamco Arena",
     "city": "Ghent",
     "country": "Belgium",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3611.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/3611.png"
   },
   "3746": {
     "id": "3746",
@@ -1190,7 +1190,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Merkur Arena",
     "city": "Graz",
     "country": "Austria",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/3746.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/3746.png"
   },
   "4411": {
     "id": "4411",
@@ -1206,7 +1206,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Raiffeisen Arena (Linz)",
     "city": "Linz",
     "country": "Austria",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/4411.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/4411.png"
   },
   "5807": {
     "id": "5807",
@@ -1222,7 +1222,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Merkur Spiel-Arena",
     "city": "Düsseldorf",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/5807.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/5807.png"
   },
   "7672": {
     "id": "7672",
@@ -1238,7 +1238,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "AIL Arena",
     "city": "Lugano",
     "country": "Switzerland",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7672.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/7672.png"
   },
   "7853": {
     "id": "7853",
@@ -1254,7 +1254,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Cepheus Park Randers",
     "city": "Randers",
     "country": "Denmark",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7853.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/7853.png"
   },
   "7911": {
     "id": "7911",
@@ -1270,7 +1270,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "PreZero Arena",
     "city": "Sinsheim",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7911.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/7911.png"
   },
   "7922": {
     "id": "7922",
@@ -1286,7 +1286,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stadion Strelnice",
     "city": "Jablonec",
     "country": "Czechia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/7922.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/7922.png"
   },
   "8089": {
     "id": "8089",
@@ -1318,7 +1318,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Tammelan Stadion",
     "city": "Tampere",
     "country": "Finland",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/8169.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/8169.png"
   },
   "10834": {
     "id": "10834",
@@ -1334,7 +1334,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Vasil Levski National Stadium",
     "city": "Sofia",
     "country": "Bulgaria",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/10834.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/10834.png"
   },
   "11420": {
     "id": "11420",
@@ -1350,7 +1350,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Red Bull Arena",
     "city": "Leipzig",
     "country": "Germany",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11420.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/11420.png"
   },
   "11505": {
     "id": "11505",
@@ -1366,7 +1366,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Stadion Miejski Bialystok",
     "city": "Bialystok",
     "country": "Poland",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11505.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/11505.png"
   },
   "11706": {
     "id": "11706",
@@ -1382,7 +1382,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Doosan Arena",
     "city": "Plzen",
     "country": "Czechia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/11706.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/11706.png"
   },
   "13083": {
     "id": "13083",
@@ -1398,7 +1398,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Giulesti Stadium",
     "city": "Bucuresti",
     "country": "Romania",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/13083.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/13083.png"
   },
   "17856": {
     "id": "17856",
@@ -1414,7 +1414,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Europa Point Stadium",
     "city": "Gibraltar",
     "country": "Gibraltar",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/17856.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/17856.png"
   },
   "19246": {
     "id": "19246",
@@ -1430,7 +1430,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Skonto Stadions",
     "city": "Riga",
     "country": "Latvia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/19246.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/19246.png"
   },
   "20024": {
     "id": "20024",
@@ -1446,7 +1446,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Vazgen Sargsyan Republican Stadium",
     "city": "Yerevan",
     "country": "Armenia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20024.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/20024.png"
   },
   "20025": {
     "id": "20025",
@@ -1462,7 +1462,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Mikheil Meskhi Stadioni",
     "city": "Tbilisi",
     "country": "Georgia",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20025.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/20025.png"
   },
   "20028": {
     "id": "20028",
@@ -1478,7 +1478,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "S. Darius and S. Gireno Stadium",
     "city": "Kaunas",
     "country": "Lithuania",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20028.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/20028.png"
   },
   "20301": {
     "id": "20301",
@@ -1494,7 +1494,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Olympia",
     "city": "Helsingborg",
     "country": "Sweden",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20301.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/20301.png"
   },
   "20703": {
     "id": "20703",
@@ -1510,7 +1510,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estadi de la FAF d'Encamp",
     "city": "Encamp",
     "country": "Andorra",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20703.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/20703.png"
   },
   "20710": {
     "id": "20710",
@@ -1526,7 +1526,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Gradski Stadion Banja Luka",
     "city": "Banja Luka",
     "country": "Bosnia and Herzegovina",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/20710.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/20710.png"
   },
   "21615": {
     "id": "21615",
@@ -1542,7 +1542,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Estádio Dr. Magalhaes Pessoa",
     "city": "Leiria",
     "country": "Portugal",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21615.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/21615.png"
   },
   "21922": {
     "id": "21922",
@@ -1558,7 +1558,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Baku Olympic Stadium",
     "city": "Baku",
     "country": "Azerbaijan",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21922.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/21922.png"
   },
   "21943": {
     "id": "21943",
@@ -1574,7 +1574,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Elbasan Arena",
     "city": "Elbasan",
     "country": "Albania",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/21943.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/21943.png"
   },
   "22281": {
     "id": "22281",
@@ -1590,7 +1590,7 @@ export const EUROPEAN_CLUBS = {
     "stadium": "Alphamega Stadium",
     "city": "Kolossi",
     "country": "Cyprus",
-    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500/22281.png"
+    "logoUrl": "https://a.espncdn.com/i/teamlogos/soccer/500-dark/22281.png"
   }
 };
 

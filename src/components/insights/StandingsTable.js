@@ -81,21 +81,36 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
       );
       if (!liveMatch) return team;
       const isHome = String(liveMatch.homeTeamId) === String(team.id);
-      const teamGoals = isHome ? liveMatch.homeScore : liveMatch.awayScore;
-      const oppGoals = isHome ? liveMatch.awayScore : liveMatch.homeScore;
-      const livePtsDelta = teamGoals > oppGoals ? 3 : teamGoals === oppGoals ? 1 : 0;
+      const teamGoals = Number(isHome ? liveMatch.homeScore : liveMatch.awayScore) || 0;
+      const oppGoals = Number(isHome ? liveMatch.awayScore : liveMatch.homeScore) || 0;
+      const isWin = teamGoals > oppGoals;
+      const isDraw = teamGoals === oppGoals;
+      const isLoss = teamGoals < oppGoals;
+      const livePtsDelta = isWin ? 3 : isDraw ? 1 : 0;
       const liveGdDelta = teamGoals - oppGoals;
+      const baseGd = Number(team.goalDiff ?? team.goalDifference ?? 0);
       return {
         ...team,
         played: Number(team.played || 0) + 1,
+        wins: Number(team.wins || 0) + (isWin ? 1 : 0),
+        draws: Number(team.draws || 0) + (isDraw ? 1 : 0),
+        losses: Number(team.losses || 0) + (isLoss ? 1 : 0),
+        goalsFor: Number(team.goalsFor || 0) + teamGoals,
+        goalsAgainst: Number(team.goalsAgainst || 0) + oppGoals,
+        goalDiff: baseGd + liveGdDelta,
         points: Number(team.points || 0) + livePtsDelta,
-        goalDifference: Number(team.goalDifference || 0) + liveGdDelta,
         isLiveInPlay: true,
         liveScoreLabel: `${liveMatch.homeShort} ${liveMatch.homeScore}–${liveMatch.awayScore} ${liveMatch.awayShort}`,
+        liveClockLabel: liveMatch.displayClock || "LIVE",
       };
     });
     return adjusted
-      .sort((a, b) => Number(b.points) - Number(a.points) || Number(b.goalDifference) - Number(a.goalDifference))
+      .sort(
+        (a, b) =>
+          Number(b.points || 0) - Number(a.points || 0) ||
+          Number(b.goalDiff ?? 0) - Number(a.goalDiff ?? 0) ||
+          Number(b.goalsFor || 0) - Number(a.goalsFor || 0)
+      )
       .map((team, idx) => ({ ...team, rank: idx + 1 }));
   }, [standings, livePlMatches]);
 
@@ -211,6 +226,7 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
               <th className="py-3 px-2 text-right font-mono w-14">W</th>
               <th className="py-3 px-2 text-right font-mono w-14">D</th>
               <th className="py-3 px-2 text-right font-mono w-14">L</th>
+              <th className="hidden md:table-cell py-3 px-2 text-right font-mono w-16">GF:GA</th>
               <th className="py-3 px-2 text-right font-mono w-16">GD</th>
               <th className="py-3 pl-2 pr-4 text-right font-mono text-white w-16">Pts</th>
             </tr>
@@ -219,7 +235,7 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
             {isLoading && standings.length === 0 ? (
               Array.from({ length: 8 }).map((_, idx) => (
                 <tr key={`skel-${idx}`} className="animate-pulse">
-                  <td colSpan={8} className="py-3.5 px-3">
+                  <td colSpan={9} className="py-3.5 px-3">
                     <div className="h-4 bg-white/[0.05] rounded-lg w-full" />
                   </td>
                 </tr>
@@ -282,6 +298,12 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
                                 {zoneLabel}
                               </span>
                             )}
+                            {team.isLiveInPlay && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-[#FF6B76] tabular-nums whitespace-nowrap">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[#FF2636] animate-ping" aria-hidden="true" />
+                                {team.liveScoreLabel} ({team.liveClockLabel})
+                              </span>
+                            )}
                           </div>
                           {team.manager && (
                             <div className="text-[11px] text-[#8A8D96] mt-0.5">
@@ -309,6 +331,9 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
                     </td>
                     <td className="py-3 px-2 text-right font-mono tabular-nums text-xs text-[#F2858E]">
                       {team.losses}
+                    </td>
+                    <td className="hidden md:table-cell py-3 px-2 text-right font-mono tabular-nums text-xs text-[#8A8D96]">
+                      {team.goalsFor ?? "—"}:{team.goalsAgainst ?? "—"}
                     </td>
                     <td
                       className={`py-3 px-2 text-right font-mono tabular-nums text-xs font-medium ${

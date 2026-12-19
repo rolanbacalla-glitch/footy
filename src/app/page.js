@@ -162,11 +162,7 @@ export default function FootballInsightsDashboard() {
   };
   const [overlayMode, setOverlayMode] = useState("pass"); // "pass" | "heat" | "shots" | "hub"
   const [selectedPlayer, setSelectedPlayer] = useState(null);
-  const [countdownSeconds, setCountdownSeconds] = useState(() => {
-    const defaultIso = "2026-11-29T12:00:00Z";
-    const ts = new Date(defaultIso).getTime();
-    return Math.max(0, Math.floor((ts - Date.now()) / 1000));
-  });
+  const [countdownSeconds, setCountdownSeconds] = useState(86400);
   const [previewOffset, setPreviewOffset] = useState(null);
   const [realCountdown, setRealCountdown] = useState(null);
   const [liveSchedule, setLiveSchedule] = useState({ live: [], upcoming: [], recent: [] });

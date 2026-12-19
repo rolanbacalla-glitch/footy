@@ -45,10 +45,10 @@ export default function TacticalKpiDeck({
   const oppIdx = isClubAway ? 0 : 1;
 
   const selectedRank =
-    liveFactData?.standings?.selected?.rank ||
+    liveFactData?.standings?.selected?.rank ??
     activeMatch?.standings?.selected?.rank;
   const selectedPts =
-    liveFactData?.standings?.selected?.points ||
+    liveFactData?.standings?.selected?.points ??
     activeMatch?.standings?.selected?.points;
 
   // Momentum wave points for the signature glowing chartreuse spline card
@@ -132,8 +132,13 @@ export default function TacticalKpiDeck({
       label: "Press Regains",
       sublabel: "High turnovers",
       value: `${metrics.counterPressRegains}`,
-      delta: "+14%",
-      deltaPositive: true,
+      delta:
+        Number(metrics.counterPressRegains) >= 20
+          ? "High"
+          : Number(metrics.counterPressRegains) >= 14
+            ? "Avg"
+            : "Low",
+      deltaPositive: Number(metrics.counterPressRegains) >= 14,
       washClass: "kpi-wash-sage",
       icon: Zap,
     },
@@ -247,7 +252,7 @@ export default function TacticalKpiDeck({
             </div>
             <span className="flex items-center gap-1 font-display text-base font-medium text-white tabular-nums">
               {selectedRank ? `#${selectedRank}` : "Table"}
-              {selectedPts ? (
+              {selectedPts !== undefined && selectedPts !== null ? (
                 <span className="text-xs text-[#8A8D96] font-normal ml-0.5">
                   ({selectedPts} pts)
                 </span>

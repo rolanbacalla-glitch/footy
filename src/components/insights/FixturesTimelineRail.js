@@ -16,48 +16,66 @@ import {
 } from "lucide-react";
 import { SlidingSegmentedTabs, SlidingTabPanel } from "./SlidingSegmentedTabs";
 
-const MATCHDAY_STEPS = [
-  {
-    id: "GATES",
-    time: "14:30",
-    title: "Turnstiles Open",
-    detail: "Supporters arriving at stadium",
-    icon: MapPin,
-    theme: "bg-[#637AE0]/18 text-[#9BB0FF] border-[#637AE0]/30",
-  },
-  {
-    id: "LINEUPS",
-    time: "15:15",
-    title: "Official Line-ups",
-    detail: "Starting XIs locked (T-75 rule)",
-    icon: Shield,
-    theme: "bg-[#38BDF8]/18 text-[#7DD3FC] border-[#38BDF8]/30",
-  },
-  {
-    id: "WARMUPS",
-    time: "15:45",
-    title: "Pitch Warm-ups",
-    detail: "Rondos & sprint activations",
-    icon: Flame,
-    theme: "bg-[#D2F865]/15 text-[#D2F865] border-[#D2F865]/30",
-  },
-  {
-    id: "TUNNEL",
-    time: "16:25",
-    title: "Tunnel & Anthem",
-    detail: "Captains assemble in tunnel",
-    icon: Radio,
-    theme: "bg-[#F4BA5B]/18 text-[#FCD38D] border-[#F4BA5B]/30",
-  },
-  {
-    id: "KICKOFF",
-    time: "16:30",
-    title: "Scheduled Kick-off",
-    detail: "Live spatial telemetry begins",
-    icon: Trophy,
-    theme: "bg-[#D2F865]/20 text-[#D2F865] border-[#D2F865]/40",
-  },
-];
+function formatStepTimeUk(kickoffIso, minusMinutes, fallback) {
+  if (!kickoffIso) return fallback;
+  const ts = new Date(kickoffIso).getTime();
+  if (Number.isNaN(ts)) return fallback;
+  const dt = new Date(ts - minusMinutes * 60 * 1000);
+  try {
+    return dt.toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Europe/London",
+    });
+  } catch {
+    return fallback;
+  }
+}
+
+function getMatchdaySteps(kickoffIso) {
+  return [
+    {
+      id: "GATES",
+      time: formatStepTimeUk(kickoffIso, 120, "T-2h"),
+      title: "Turnstiles Open",
+      detail: "Supporters arriving at stadium",
+      icon: MapPin,
+      theme: "bg-[#637AE0]/18 text-[#9BB0FF] border-[#637AE0]/30",
+    },
+    {
+      id: "LINEUPS",
+      time: formatStepTimeUk(kickoffIso, 75, "T-75m"),
+      title: "Official Line-ups",
+      detail: "Starting XIs locked (T-75 rule)",
+      icon: Shield,
+      theme: "bg-[#38BDF8]/18 text-[#7DD3FC] border-[#38BDF8]/30",
+    },
+    {
+      id: "WARMUPS",
+      time: formatStepTimeUk(kickoffIso, 45, "T-45m"),
+      title: "Pitch Warm-ups",
+      detail: "Rondos & sprint activations",
+      icon: Flame,
+      theme: "bg-[#D2F865]/15 text-[#D2F865] border-[#D2F865]/30",
+    },
+    {
+      id: "TUNNEL",
+      time: formatStepTimeUk(kickoffIso, 5, "T-5m"),
+      title: "Tunnel & Anthem",
+      detail: "Captains assemble in tunnel",
+      icon: Radio,
+      theme: "bg-[#F4BA5B]/18 text-[#FCD38D] border-[#F4BA5B]/30",
+    },
+    {
+      id: "KICKOFF",
+      time: formatStepTimeUk(kickoffIso, 0, "KO"),
+      title: "Scheduled Kick-off",
+      detail: "Live spatial telemetry begins",
+      icon: Trophy,
+      theme: "bg-[#D2F865]/20 text-[#D2F865] border-[#D2F865]/40",
+    },
+  ];
+}
 
 function parseMatchOutcome(fx) {
   let homeGoals =
@@ -139,16 +157,22 @@ export default function FixturesTimelineRail({
   const rawUpcoming = liveSchedule?.upcoming || [];
   const rawRecent = liveSchedule?.recent || [];
 
-  const hasEuropeanFixtures =
-    rawLive.some((fx) => fx.isEuropean) ||
-    rawUpcoming.some((fx) => fx.isEuropean) ||
-    rawRecent.some((fx) => fx.isEuropean);
+  const isCupFixture = (fx) =>
+    Boolean(fx.isEuropean) ||
+    (fx.competitionCode && fx.competitionCode !== "PL");
+
+  const hasCupFixtures =
+    rawLive.some(isCupFixture) ||
+    rawUpcoming.some(isCupFixture) ||
+    rawRecent.some(isCupFixture);
 
   const matchesCompFilter = (fx) => {
-    if (compFilter === "pl") return !fx.isEuropean;
-    if (compFilter === "europe") return Boolean(fx.isEuropean);
+    if (compFilter === "pl") return !isCupFixture(fx);
+    if (compFilter === "europe") return isCupFixture(fx);
     return true;
   };
+
+  const matchdaySteps = getMatchdaySteps(activeMatch?.kickoffIso || rawUpcoming[0]?.date);
 
   const liveFixtures = [...rawLive]
     .filter(matchesCompFilter)
@@ -267,7 +291,7 @@ export default function FixturesTimelineRail({
               </div>
             )}
 
-            {hasEuropeanFixtures && (
+            {hasCupFixtures && (
               <div
                 role="group"
                 aria-label="Filter fixtures by competition"
@@ -276,7 +300,7 @@ export default function FixturesTimelineRail({
                 {[
                   { id: "all", label: "All" },
                   { id: "pl", label: "PL" },
-                  { id: "europe", label: "Europe" },
+                  { id: "europe", label: "Cups" },
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -532,6 +556,7 @@ export default function FixturesTimelineRail({
                           ? dateObj.toLocaleTimeString("en-GB", {
                               hour: "2-digit",
                               minute: "2-digit",
+                              timeZone: "Europe/London",
                             })
                           : "TBC";
 
@@ -647,9 +672,9 @@ export default function FixturesTimelineRail({
             </div>
 
             <div className="divide-y divide-white/[0.05]">
-              {MATCHDAY_STEPS.map((step, idx) => {
+              {matchdaySteps.map((step, idx) => {
                 const Icon = step.icon;
-                const activeIdx = MATCHDAY_STEPS.findIndex(
+                const activeIdx = matchdaySteps.findIndex(
                   (s) => s.id === matchdayPhase
                 );
                 const isCurrent = matchdayPhase === step.id;

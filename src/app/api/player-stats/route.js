@@ -42,6 +42,17 @@ const ESPN_ATHLETE_IDS = {
 
 const cache = new Map();
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
+
+function setBoundedCache(key, value) {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+}
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
@@ -102,8 +113,15 @@ export async function GET(request) {
 
     const competitions = [];
 
+    const has2026Splits = splits.some((s) => (s.displayName || "").includes("2026-27"));
+
     for (const split of splits) {
       const compName = split.displayName || "";
+      const isCurrentSeason = has2026Splits
+        ? compName.includes("2026-27")
+        : compName.includes("Premier League") || compName.includes("Champions League");
+      if (!isCurrentSeason) continue;
+
       const statValues = split.stats || [];
       const statMap = {};
       names.forEach((name, idx) => {
@@ -119,24 +137,24 @@ export async function GET(request) {
       const saves = parseInt(statMap.saves || "0", 10);
       const cleanSheets = parseInt(statMap.cleanSheet || "0", 10);
 
-      if (compName.includes("2026-27") || compName.includes("Premier League") || compName.includes("Champions League")) {
-        totalStarts += isNaN(starts) ? 0 : starts;
-        totalGoals += isNaN(goals) ? 0 : goals;
-        totalAssists += isNaN(assists) ? 0 : assists;
-        totalYellows += isNaN(yellows) ? 0 : yellows;
-        totalReds += isNaN(reds) ? 0 : reds;
-        totalShots += isNaN(shots) ? 0 : shots;
-        totalSaves += isNaN(saves) ? 0 : saves;
-        totalCleanSheets += isNaN(cleanSheets) ? 0 : cleanSheets;
+      totalStarts += isNaN(starts) ? 0 : starts;
+      totalGoals += isNaN(goals) ? 0 : goals;
+      totalAssists += isNaN(assists) ? 0 : assists;
+      totalYellows += isNaN(yellows) ? 0 : yellows;
+      totalReds += isNaN(reds) ? 0 : reds;
+      totalShots += isNaN(shots) ? 0 : shots;
+      totalSaves += isNaN(saves) ? 0 : saves;
+      totalCleanSheets += isNaN(cleanSheets) ? 0 : cleanSheets;
 
-        competitions.push({
-          competition: compName,
-          starts,
-          goals,
-          assists,
-          yellows,
-        });
-      }
+      competitions.push({
+        competition: compName.replace(/^2026-27\s+/, ""),
+        starts: isNaN(starts) ? 0 : starts,
+        goals: isNaN(goals) ? 0 : goals,
+        assists: isNaN(assists) ? 0 : assists,
+        yellows: isNaN(yellows) ? 0 : yellows,
+        reds: isNaN(reds) ? 0 : reds,
+        shots: isNaN(shots) ? 0 : shots,
+      });
     }
 
     const estimatedMinutes = totalStarts * 82;
@@ -146,6 +164,7 @@ export async function GET(request) {
       isLive: true,
       lastUpdated: new Date().toISOString(),
       athleteId,
+      seasonLabel: has2026Splits ? "2026/27" : "Current",
       seasonStarts: totalStarts,
       seasonMinutes: estimatedMinutes,
       seasonGoals: totalGoals,
@@ -158,7 +177,7 @@ export async function GET(request) {
       competitions,
     };
 
-    cache.set(athleteId, { data: liveStats, timestamp: now });
+    setBoundedCache(athleteId, { data: liveStats, timestamp: now });
     return NextResponse.json(liveStats);
   } catch (err) {
     console.error(`Fallback Chain Exhausted for Athlete ${athleteId}:`, err);

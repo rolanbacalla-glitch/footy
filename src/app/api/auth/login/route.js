@@ -3,13 +3,17 @@ import {
   createServerPocketBase,
   exportAuthCookie,
   loginWithPassword,
+  verifySameOrigin,
 } from '@/lib/pocketbase';
 
 export async function POST(request) {
+  if (!verifySameOrigin(request)) {
+    return NextResponse.json({ error: 'Invalid request origin.' }, { status: 403 });
+  }
   try {
     const body = await request.json();
-    const identity = (body?.identity ?? body?.email ?? '').trim();
-    const password = body?.password ?? '';
+    const identity = String(body?.identity ?? body?.email ?? '').trim();
+    const password = String(body?.password ?? '');
 
     if (!identity || !password) {
       return NextResponse.json(
@@ -25,7 +29,7 @@ export async function POST(request) {
       authenticated: true,
       user: authData.record,
     });
-    response.headers.set('Set-Cookie', exportAuthCookie(pb));
+    response.headers.set('Set-Cookie', exportAuthCookie(pb, request));
     return response;
   } catch (err) {
     const status = err?.status && err.status >= 400 ? err.status : 401;

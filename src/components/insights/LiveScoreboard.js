@@ -447,18 +447,26 @@ export default function LiveScoreboard({
     : homeInfo.anthem || "Club Anthem";
   const competitionName =
     authoritativeMatch?.competition || activeMatch?.competition || "Premier League";
+  const compLower = competitionName.toLowerCase();
   const competitionCode =
     authoritativeMatch?.competitionCode ||
     activeMatch?.competitionCode ||
-    (competitionName.toLowerCase().includes("champions")
+    (compLower.includes("champions")
       ? "UCL"
-      : competitionName.toLowerCase().includes("europa")
-        ? "UEL"
-        : competitionName.toLowerCase().includes("conference")
-          ? "UECL"
-          : "PL");
+      : compLower.includes("europa conference") || compLower.includes("conference league")
+        ? "UECL"
+        : compLower.includes("europa")
+          ? "UEL"
+          : compLower.includes("fa cup")
+            ? "FAC"
+            : compLower.includes("efl") || compLower.includes("carabao") || compLower.includes("league cup")
+              ? "EFL"
+              : compLower.includes("community shield")
+                ? "CS"
+                : "PL");
   const isEuropean =
-    authoritativeMatch?.isEuropean ?? competitionCode !== "PL";
+    authoritativeMatch?.isEuropean ??
+    ["UCL", "UEL", "UECL"].includes(competitionCode);
   const broadcastChannel =
     authoritativeMatch?.broadcast ||
     activeMatch?.broadcast ||
@@ -565,16 +573,17 @@ export default function LiveScoreboard({
     return () => clearInterval(timer);
   }, [incidents.length]);
 
+  const parsedScoreParts = String(activeMatch?.score || "").split(/[-–]/);
   const homeScore = isMatchdayPreMatch
     ? 0
     : (matchFromApi?.homeScore ??
       activeMatch?.homeScore ??
-      (isLive ? 0 : activeMatch?.score?.split("-")[0]?.trim() || 0));
+      (isLive ? 0 : parsedScoreParts[0]?.trim() || 0));
   const awayScore = isMatchdayPreMatch
     ? 0
     : (matchFromApi?.awayScore ??
       activeMatch?.awayScore ??
-      (isLive ? 0 : activeMatch?.score?.split("-")[1]?.trim() || 0));
+      (isLive ? 0 : parsedScoreParts[1]?.trim() || 0));
 
   const homeScorers = isMatchdayPreMatch
     ? []
@@ -619,13 +628,13 @@ export default function LiveScoreboard({
   const periodLabel = formatPeriodLabel(liveMatchFromApi || activeMatch);
 
   const selectedRank =
-    liveFactData?.standings?.selected?.rank || activeMatch?.standings?.selected?.rank;
+    liveFactData?.standings?.selected?.rank ?? activeMatch?.standings?.selected?.rank;
   const selectedPts =
-    liveFactData?.standings?.selected?.points || activeMatch?.standings?.selected?.points;
+    liveFactData?.standings?.selected?.points ?? activeMatch?.standings?.selected?.points;
   const oppRank =
-    liveFactData?.standings?.opponent?.rank || activeMatch?.standings?.opponent?.rank;
+    liveFactData?.standings?.opponent?.rank ?? activeMatch?.standings?.opponent?.rank;
   const oppPts =
-    liveFactData?.standings?.opponent?.points || activeMatch?.standings?.opponent?.points;
+    liveFactData?.standings?.opponent?.points ?? activeMatch?.standings?.opponent?.points;
 
   const safeIncident = incidents[activeIncidentIndex] || incidents[0];
 

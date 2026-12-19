@@ -631,35 +631,42 @@ export default function TimeMachineView({
 
           <div className="space-y-4 pt-1">
             <div>
-              <div className="flex justify-between text-xs mb-2">
+              <div className="flex justify-between text-xs mb-2 gap-2">
                 <span className="text-[#8A8D96]">Expected Goals (xG)</span>
                 <span className="font-mono text-white tabular-nums">
                   {clubShort} {selectedMatch.teamXg.toFixed(2)} –{" "}
                   {selectedMatch.opponentXg.toFixed(2)} {selectedMatch.opponent}
+                  {typeof selectedMatch.selfGoals === "number" && (
+                    <span
+                      className={`ml-2 text-[11px] ${
+                        selectedMatch.selfGoals - selectedMatch.teamXg >= 0
+                          ? "text-[#A7E87A]"
+                          : "text-[#F2858E]"
+                      }`}
+                    >
+                      ({selectedMatch.selfGoals - selectedMatch.teamXg >= 0 ? "+" : ""}
+                      {(selectedMatch.selfGoals - selectedMatch.teamXg).toFixed(2)} G−xG)
+                    </span>
+                  )}
                 </span>
               </div>
-              <div className="w-full h-2 bg-white/[0.06] rounded-full overflow-hidden flex">
-                <div
-                  className="bg-[#D2F865] h-full transition-all duration-500"
-                  style={{
-                    width: `${
-                      (selectedMatch.teamXg /
-                        (selectedMatch.teamXg + selectedMatch.opponentXg)) *
-                      100
-                    }%`,
-                  }}
-                />
-                <div
-                  className="bg-white/25 h-full transition-all duration-500"
-                  style={{
-                    width: `${
-                      (selectedMatch.opponentXg /
-                        (selectedMatch.teamXg + selectedMatch.opponentXg)) *
-                      100
-                    }%`,
-                  }}
-                />
-              </div>
+              {(() => {
+                const totalXg = selectedMatch.teamXg + selectedMatch.opponentXg;
+                const homePct = totalXg > 0 ? (selectedMatch.teamXg / totalXg) * 100 : 50;
+                const awayPct = totalXg > 0 ? (selectedMatch.opponentXg / totalXg) * 100 : 50;
+                return (
+                  <div className="w-full h-2 bg-white/[0.06] rounded-full overflow-hidden flex">
+                    <div
+                      className="bg-[#D2F865] h-full transition-all duration-500"
+                      style={{ width: `${homePct}%` }}
+                    />
+                    <div
+                      className="bg-white/25 h-full transition-all duration-500"
+                      style={{ width: `${awayPct}%` }}
+                    />
+                  </div>
+                );
+              })()}
             </div>
 
             <div>

@@ -35,10 +35,18 @@ function decodeHtmlEntities(input) {
   if (!input) return "";
   return input
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
-      String.fromCodePoint(parseInt(hex, 16))
-    )
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, hex) => {
+      const cp = parseInt(hex, 16);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff
+        ? String.fromCodePoint(cp)
+        : "";
+    })
+    .replace(/&#(\d+);/g, (m, dec) => {
+      const cp = parseInt(dec, 10);
+      return Number.isFinite(cp) && cp >= 0 && cp <= 0x10ffff
+        ? String.fromCodePoint(cp)
+        : "";
+    })
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&apos;|&#39;/g, "'")
@@ -201,10 +209,11 @@ const CACHE_TTL_MS = 3 * 60 * 1000;
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
-  const teamId = searchParams.get("teamId") || "364";
+  const rawTeamId = searchParams.get("teamId") || "364";
+  const teamId = PREMIER_LEAGUE_MANAGERS[rawTeamId] ? rawTeamId : "364";
   const forceRefresh = searchParams.get("refresh") === "1";
 
-  const club = PREMIER_LEAGUE_MANAGERS[teamId] || PREMIER_LEAGUE_MANAGERS["364"];
+  const club = PREMIER_LEAGUE_MANAGERS[teamId];
   const now = Date.now();
 
   const cached = newsCache.get(teamId);

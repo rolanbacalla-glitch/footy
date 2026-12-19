@@ -128,7 +128,11 @@ export default function PostMatchTacticalArchive({
           <p className="text-xs text-[#8A8D96] mt-0.5 tabular-nums">
             {isLoading
               ? "Loading official match shot telemetry and xG breakdown…"
-              : `${totalGoals} ${totalGoals === 1 ? "goal" : "goals"} · ${totalXg.toFixed(2)} cumulative xG · Click any shot to inspect`}
+              : (() => {
+                  const finishingDelta = totalGoals - totalXg;
+                  const deltaLabel = `${finishingDelta >= 0 ? "+" : ""}${finishingDelta.toFixed(2)} G−xG`;
+                  return `${totalGoals} ${totalGoals === 1 ? "goal" : "goals"} · ${totalXg.toFixed(2)} xG (${deltaLabel}) · Click any shot to inspect`;
+                })()}
           </p>
         </div>
 

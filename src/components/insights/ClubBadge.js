@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useId, useState, useEffect } from "react";
+import React, { useId, useState } from "react";
 import { getTeamManagerInfo } from "../../data/premierLeagueManagers";
+import { resolveCrestCandidates } from "../../lib/clubCrest";
 
 /**
  * Curated club colour & monogram lookup for major European & cup opponents
- * (Zero copyrighted crests or trademarked logos — geometric monogram shields only)
+ * (Fallback monogram shield when an official crest asset is unavailable)
  */
 const EUROPEAN_BADGE_PALETTE = {
   "club brugge": { short: "BRU", primary: "#005CA9", secondary: "#111318" },
@@ -114,21 +115,17 @@ function resolveBadgeMeta(clubId, name, shortName, primaryColor, secondaryColor,
   const secondary = secondaryColor || info?.secondaryColor || euro?.secondary || fallback.secondary;
   const code = (shortName || info?.shortName || euro?.short || deriveShortCode(name)).slice(0, 3).toUpperCase();
   const resolvedId = clubId || info?.id || null;
-  const officialLogo =
-    logoUrl ||
-    (resolvedId && /^\d+$/.test(String(resolvedId))
-      ? `https://a.espncdn.com/i/teamlogos/soccer/500/${resolvedId}.png`
-      : null);
+  const logoCandidates = resolveCrestCandidates(resolvedId, logoUrl || info?.logoUrl || null);
 
-  return { primary, secondary, code, officialLogo };
+  return { primary, secondary, code, logoCandidates };
 }
 
 const SIZE_MAP = {
-  xs: { width: 20, height: 22, fontSize: 11.5 },
-  sm: { width: 26, height: 28, fontSize: 11 },
-  md: { width: 34, height: 38, fontSize: 11 },
+  xs: { width: 20, height: 20, fontSize: 11.5 },
+  sm: { width: 26, height: 26, fontSize: 11 },
+  md: { width: 36, height: 36, fontSize: 11 },
   lg: { width: 46, height: 46, fontSize: 11 },
-  xl: { width: 54, height: 54, fontSize: 11 },
+  xl: { width: 56, height: 56, fontSize: 11 },
 };
 
 export default function ClubBadge({
@@ -142,7 +139,7 @@ export default function ClubBadge({
   className = "",
 }) {
   const uid = useId().replace(/:/g, "");
-  const { primary, secondary, code, officialLogo } = resolveBadgeMeta(
+  const { primary, secondary, code, logoCandidates } = resolveBadgeMeta(
     clubId,
     name,
     shortName,
@@ -150,32 +147,32 @@ export default function ClubBadge({
     secondaryColor,
     logoUrl
   );
-  const [prevLogo, setPrevLogo] = useState(officialLogo);
-  const [imgFailed, setImgFailed] = useState(false);
-  if (prevLogo !== officialLogo) {
-    setPrevLogo(officialLogo);
-    setImgFailed(false);
+  const candidateKey = logoCandidates.join("|");
+  const [prevKey, setPrevKey] = useState(candidateKey);
+  const [candidateIdx, setCandidateIdx] = useState(0);
+  if (prevKey !== candidateKey) {
+    setPrevKey(candidateKey);
+    setCandidateIdx(0);
   }
 
   const dims = SIZE_MAP[size] || SIZE_MAP.md;
+  const activeLogo = candidateIdx < logoCandidates.length ? logoCandidates[candidateIdx] : null;
 
-  if (officialLogo && !imgFailed) {
+  if (activeLogo) {
     return (
       <img
-        src={officialLogo}
-        alt={`${name || code} official badge`}
+        src={activeLogo}
+        alt={`${name || code} official crest`}
         width={dims.width}
         height={dims.height}
         loading="lazy"
         decoding="async"
-        onError={() => setImgFailed(true)}
+        onError={() => setCandidateIdx((idx) => idx + 1)}
         style={{
           width: dims.width,
           height: dims.height,
-          filter:
-            "drop-shadow(0 0 1px rgba(255,255,255,0.95)) drop-shadow(0 3px 10px rgba(0,0,0,0.45))",
         }}
-        className={`object-contain shrink-0 select-none ${className}`}
+        className={`object-contain shrink-0 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)] ${className}`}
       />
     );
   }

@@ -21,11 +21,11 @@ export default function FixturesView({
   const [venueFilter, setVenueFilter] = useState("all");
   const [compFilter, setCompFilter] = useState("all");
 
-  const upcoming = liveSchedule?.upcoming || [];
-  const recent = liveSchedule?.recent || [];
-  const baseList = scope === "upcoming" ? upcoming : recent;
-
   const filteredFixtures = useMemo(() => {
+    const live = liveSchedule?.live || [];
+    const upcoming = liveSchedule?.upcoming || [];
+    const recent = liveSchedule?.recent || [];
+    const baseList = scope === "upcoming" ? [...live, ...upcoming] : recent;
     return baseList.filter((fx) => {
       if (venueFilter === "home" && !fx.isHome) return false;
       if (venueFilter === "away" && fx.isHome) return false;
@@ -39,7 +39,7 @@ export default function FixturesView({
       }
       return true;
     });
-  }, [baseList, venueFilter, compFilter]);
+  }, [liveSchedule, scope, venueFilter, compFilter]);
 
   const groupedByMonth = useMemo(() => {
     const groups = new Map();
@@ -102,7 +102,7 @@ export default function FixturesView({
 
         <div className="flex items-center gap-2 text-[11px] text-[#8A8D96] font-mono shrink-0">
           <Calendar className="w-3.5 h-3.5 text-[#D2F865]" />
-          <span>All kick-offs UK (GMT)</span>
+          <span>All kick-offs UK (GMT/BST)</span>
         </div>
       </div>
 
@@ -143,9 +143,25 @@ export default function FixturesView({
                           timeZone: "Europe/London",
                         })
                       : "TBC";
-                  const isEuropean = !String(fx.competition || "")
-                    .toLowerCase()
-                    .includes("premier");
+                  const compLower = String(fx.competition || "").toLowerCase();
+                  const derivedCode =
+                    fx.competitionCode ||
+                    (compLower.includes("champions")
+                      ? "UCL"
+                      : compLower.includes("conference")
+                        ? "UECL"
+                        : compLower.includes("europa")
+                          ? "UEL"
+                          : compLower.includes("fa cup")
+                            ? "FAC"
+                            : compLower.includes("efl") || compLower.includes("carabao") || compLower.includes("league cup")
+                              ? "EFL"
+                              : compLower.includes("community shield")
+                                ? "CS"
+                                : "PL");
+                  const isEuropean =
+                    fx.isEuropean ?? ["UCL", "UEL", "UECL"].includes(derivedCode);
+                  const isCup = derivedCode !== "PL";
                   const oppName = fx.opponent || (fx.isHome ? fx.awayTeam : fx.homeTeam) || "Opponent";
 
                   const isLive = Boolean(fx.isLive);
@@ -209,10 +225,12 @@ export default function FixturesView({
                               className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
                                 isEuropean
                                   ? "bg-[#637AE0]/20 text-[#A5B8FF] border border-[#637AE0]/30"
-                                  : "bg-white/[0.06] text-white/80 border border-white/[0.08]"
+                                  : isCup
+                                    ? "bg-[#F4BA5B]/15 text-[#FCD38D] border border-[#F4BA5B]/30"
+                                    : "bg-white/[0.06] text-white/80 border border-white/[0.08]"
                               }`}
                             >
-                              {fx.competitionCode || (isEuropean ? "UEFA" : "PL")}
+                              {derivedCode}
                             </span>
                             <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A8D96]">
                               {fx.isHome ? "Home" : "Away"}

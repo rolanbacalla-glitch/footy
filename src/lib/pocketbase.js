@@ -66,15 +66,52 @@ export function createServerPocketBase(cookieHeader = '', url) {
  * @param {object} [options]
  * @returns {string}
  */
-export function exportAuthCookie(pb, options = {}) {
-  const isProd = process.env.NODE_ENV === 'production';
-  return pb.authStore.exportToCookie({
+export function exportAuthCookie(pb, request = null, options = {}) {
+  const forwardedProto = request?.headers?.get('x-forwarded-proto') || '';
+  const urlProto = request?.url?.startsWith('https://') ? 'https' : '';
+  const isHttps =
+    process.env.NODE_ENV === 'production' ||
+    forwardedProto.split(',')[0].trim() === 'https' ||
+    urlProto === 'https';
+
+  const rawCookie = pb.authStore.exportToCookie({
     httpOnly: true,
-    secure: isProd,
-    sameSite: 'Lax',
+    secure: isHttps,
+    sameSite: isHttps ? 'None' : 'Lax',
     path: '/',
     ...options,
   });
+
+  if (isHttps && !/;\s*Partitioned\b/i.test(rawCookie)) {
+    return `${rawCookie}; Partitioned`;
+  }
+  return rawCookie;
+}
+
+/**
+ * Verify Origin matches Host / X-Forwarded-Host on cookie-authenticated mutations.
+ * Allows requests with no Origin header (e.g. same-origin curl / server checks).
+ * @param {Request} request
+ * @returns {boolean}
+ */
+export function verifySameOrigin(request) {
+  const origin = request?.headers?.get('origin');
+  if (!origin) return true;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const hostHeader = (
+      request.headers.get('x-forwarded-host') ||
+      request.headers.get('host') ||
+      ''
+    )
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (!hostHeader) return true;
+    return originHost === hostHeader;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -113,15 +150,20 @@ export async function loginWithPassword(pb, identity, password, collection = 'us
 /**
  * Register a new user and authenticate them.
  * @param {PocketBase} pb
- * @param {{ email: string, password: string, passwordConfirm: string, name?: string }} payload
+ * @param {{ email: string, password: string, passwordConfirm: string, name?: string, favouriteClub?: string }} payload
  * @param {string} [collection='users']
  */
-export async function registerUser(pb, { email, password, passwordConfirm, name }, collection = 'users') {
+export async function registerUser(
+  pb,
+  { email, password, passwordConfirm, name, favouriteClub },
+  collection = 'users'
+) {
   const record = await pb.collection(collection).create({
     email,
     password,
     passwordConfirm: passwordConfirm ?? password,
     ...(name ? { name } : {}),
+    ...(favouriteClub ? { favourite_club: favouriteClub } : {}),
   });
   const authData = await pb.collection(collection).authWithPassword(email, password);
   return { record, authData };
@@ -157,7 +199,7 @@ export async function signIn(identity, password, pb = getBrowserPocketBase()) {
 
 /**
  * Alias for registerUser using the default browser client when pb is omitted.
- * @param {{ email: string, password: string, passwordConfirm?: string, name?: string }} payload
+ * @param {{ email: string, password: string, passwordConfirm?: string, name?: string, favouriteClub?: string }} payload
  * @param {PocketBase} [pb]
  */
 export async function signUp(payload, pb = getBrowserPocketBase()) {
@@ -173,7 +215,7 @@ export function signOut(pb = getBrowserPocketBase()) {
 }
 
 /**
- * Update the authenticated user's favouriteClub field in PocketBase.
+ * Update the authenticated user's favourite_club field in PocketBase.
  * @param {string} clubId
  * @param {PocketBase} [pb]
  * @param {string} [collection='users']
@@ -181,9 +223,9 @@ export function signOut(pb = getBrowserPocketBase()) {
 export async function updateFavouriteClub(clubId, pb = getBrowserPocketBase(), collection = 'users') {
   const userId = pb.authStore.record?.id;
   if (!userId) {
-    throw new Error('User must be authenticated to update favouriteClub.');
+    throw new Error('User must be authenticated to update favourite club.');
   }
-  return pb.collection(collection).update(userId, { favouriteClub: clubId });
+  return pb.collection(collection).update(userId, { favourite_club: clubId });
 }
 
 /**

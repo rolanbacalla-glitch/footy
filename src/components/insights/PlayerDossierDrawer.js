@@ -347,7 +347,11 @@ function renderRadar(radarData = []) {
 }
 
 export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onClose }) {
-  const [liveData, setLiveData] = React.useState(null);
+  const [liveDataState, setLiveDataState] = React.useState({ playerId: null, data: null });
+  const liveData =
+    player?.id && String(liveDataState.playerId) === String(player.id)
+      ? liveDataState.data
+      : null;
   const [isClosing, setIsClosing] = React.useState(false);
   const clubName = selectedClub?.name || "Premier League Club";
   const managerName = selectedClub?.manager || "Head Coach";
@@ -376,12 +380,13 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
   useEffect(() => {
     if (!isOpen || !player?.id) return;
     let cancelled = false;
+    const requestedId = String(player.id);
 
-    fetch(`/api/player-stats?playerId=${encodeURIComponent(player.id)}`)
+    fetch(`/api/player-stats?playerId=${encodeURIComponent(requestedId)}`)
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled && data) {
-          setLiveData(data);
+          setLiveDataState({ playerId: requestedId, data });
         }
       })
       .catch((err) => {
@@ -522,10 +527,65 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
               </div>
             </div>
 
+            {liveData?.isLive && (
+              <div className="mt-5 pt-4 border-t border-white/[0.07]">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-medium text-white">
+                    {liveData.seasonLabel || "2026/27"} Season Output
+                  </span>
+                  <span className="text-[11px] text-[#D2F865]">Live feed</span>
+                </div>
+
+                <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center pb-3 border-b border-white/[0.06]">
+                  <div className="px-1">
+                    <span className="text-[10px] text-[#8A8D96] block">Starts</span>
+                    <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                      {liveData.seasonStarts ?? 0}
+                    </span>
+                  </div>
+                  <div className="px-1">
+                    <span className="text-[10px] text-[#8A8D96] block">Goals</span>
+                    <span className="font-mono text-sm font-semibold text-[#D2F865] tabular-nums mt-0.5 block">
+                      {liveData.seasonGoals ?? 0}
+                    </span>
+                  </div>
+                  <div className="px-1">
+                    <span className="text-[10px] text-[#8A8D96] block">Assists</span>
+                    <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                      {liveData.seasonAssists ?? 0}
+                    </span>
+                  </div>
+                  <div className="px-1">
+                    <span className="text-[10px] text-[#8A8D96] block">Shots</span>
+                    <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                      {liveData.seasonShots ?? 0}
+                    </span>
+                  </div>
+                </div>
+
+                {liveData.competitions?.length > 0 && (
+                  <div className="mt-2.5 divide-y divide-white/[0.05]">
+                    {liveData.competitions.map((comp) => (
+                      <div
+                        key={comp.competition}
+                        className="py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                      >
+                        <span className="text-[#B7BAC3] truncate">{comp.competition}</span>
+                        <span className="font-mono text-[#8A8D96] tabular-nums shrink-0">
+                          {comp.starts}S · {comp.goals}G · {comp.assists}A
+                          {comp.yellows > 0 ? ` · ${comp.yellows}YC` : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="mt-5 pt-4 border-t border-white/[0.07] grid grid-cols-3 divide-x divide-white/[0.06] text-center">
               <div className="px-2">
                 <span className="text-[10px] text-[#8A8D96] block">
-                  {displayStarts ? `${displayStarts} Starts` : "Minutes"}
+                  {displayStarts ? `${displayStarts} Starts (Est.)` : "Minutes (Model)"}
                 </span>
                 <span className="font-mono font-semibold text-xs text-white mt-0.5 block tabular-nums">
                   {displayMinutes}&apos;
