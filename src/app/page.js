@@ -201,6 +201,22 @@ export default function FootballInsightsDashboard() {
     } catch {
       // Ignore
     }
+    if (user) {
+      fetch("/api/auth/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ favourite_club: validId }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data?.user) {
+            setUser(data.user);
+          }
+        })
+        .catch(() => {
+          // Keep local preference active if network sync fails
+        });
+    }
   };
 
   // Fetch club schedule from ESPN live endpoint with automatic 30-second polling interval

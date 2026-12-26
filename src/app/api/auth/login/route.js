@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import {
   createServerPocketBase,
   exportAuthCookie,
+  extractPocketBaseError,
   loginWithPassword,
   verifySameOrigin,
 } from '@/lib/pocketbase';
@@ -32,10 +33,10 @@ export async function POST(request) {
     response.headers.set('Set-Cookie', exportAuthCookie(pb, request));
     return response;
   } catch (err) {
-    const status = err?.status && err.status >= 400 ? err.status : 401;
-    return NextResponse.json(
-      { error: err?.message || 'Invalid credentials.' },
-      { status }
+    const { status, code, message } = extractPocketBaseError(
+      err,
+      'Invalid email or password.'
     );
+    return NextResponse.json({ error: message, code }, { status });
   }
 }
