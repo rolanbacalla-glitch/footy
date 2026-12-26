@@ -229,7 +229,7 @@ export default function Header({
         >
           <div className="flex items-center justify-between pb-5 border-b border-white/10">
             <div className="flex items-center gap-2.5">
-              <FootballLogo className="w-7 h-7" isLive={false} />
+              <FootballLogo className="w-8 h-8" />
               <span className="text-lg font-bold tracking-tight">
                 Football <span className="text-[#FF2636]">Insights</span>
               </span>

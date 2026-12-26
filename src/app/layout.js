@@ -26,6 +26,23 @@ export const metadata = {
   title: "Football Insights — Live Tactical Intelligence",
   description:
     "Elite tactical intelligence, pass networks, and recruitment analytics engineered for supporters and sports analysts.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Football",
+  },
+  icons: {
+    icon: [
+      { url: "/favicon-64x64.png", sizes: "64x64", type: "image/png" },
+      { url: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+    shortcut: ["/favicon-64x64.png"],
+  },
   keywords: [
     "Football Insights",
     "Premier League Analytics",

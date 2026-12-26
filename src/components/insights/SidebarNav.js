@@ -49,7 +49,7 @@ export default function SidebarNav({
           aria-label="Football Insights — Match Centre"
           className="group relative w-11 h-11 rounded-2xl flex items-center justify-center bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all cursor-pointer"
         >
-          <FootballLogo className="w-7 h-7" />
+          <FootballLogo className="w-8 h-8" />
         </button>
 
         {/* Middle Workspace Icon Stack with Vertical Spring-Sliding Active Pill */}
@@ -143,7 +143,7 @@ export default function SidebarNav({
           className="flex items-center gap-2 cursor-pointer min-h-[44px]"
           aria-label="Football Insights — Match Centre"
         >
-          <FootballLogo className="w-7 h-7" />
+          <FootballLogo className="w-8 h-8" />
           <span className="font-display text-base font-semibold tracking-tight text-white whitespace-nowrap">
             Football Insights
           </span>
@@ -248,7 +248,7 @@ export default function SidebarNav({
         >
           <div className="flex items-center justify-between pb-5 border-b border-white/[0.08]">
             <div className="flex items-center gap-2.5">
-              <FootballLogo className="w-7 h-7" />
+              <FootballLogo className="w-8 h-8" />
               <span className="font-display text-lg font-semibold text-white">
                 Football Insights
               </span>

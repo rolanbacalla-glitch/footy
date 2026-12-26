@@ -1,17 +1,31 @@
 {
-  "name": "Anfield Insights",
-  "short_name": "Anfield",
-  "description": "Premium Matchday Intelligence & Tactical Telemetry for Liverpool FC",
+  "id": "/",
+  "name": "Football Insights",
+  "short_name": "Football",
+  "description": "Independent live football scores, schedules, club telemetry & league standings.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#070A0E",
-  "theme_color": "#FF2636",
-  "orientation": "portrait",
+  "background_color": "#141518",
+  "theme_color": "#141518",
   "icons": [
     {
-      "src": "/crests/liverpool.svg",
-      "sizes": "192x192 512x512",
-      "type": "image/svg+xml"
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
