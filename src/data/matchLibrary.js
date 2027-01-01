@@ -30,7 +30,7 @@ export const MATCH_LIBRARY = [
     preMatch: {
       kickoffHour: 16,
       winProbability: { home: 58, draw: 23, away: 19 },
-      winProbabilitySource: "Opta Power Rankings & Market Odds; adjusted for squad selection",
+      winProbabilitySource: "Modeled estimate based on recent league form & squad selection",
       projectedXg: [2.54, 0.92],
       // Oldest → most recent (Liverpool form in 2026/27)
       form: {

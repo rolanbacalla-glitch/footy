@@ -257,6 +257,7 @@ export default function TimeMachineView({
           day: "numeric",
           month: "short",
           year: "numeric",
+          timeZone: "Europe/London",
         }),
         venue: rm.venue || selectedClub?.stadium || "Premier League Stadium",
         summary: `Official 2026/27 ${compLabel} fixture at ${
@@ -308,7 +309,8 @@ export default function TimeMachineView({
       return recentArchiveCards;
     }
 
-    return HISTORIC_MATCHES;
+    const isLiverpool = String(selectedClub?.id || "364") === "364";
+    return isLiverpool ? HISTORIC_MATCHES : [];
   }, [
     recentMatches,
     activeMatch?.startingXI,
@@ -327,7 +329,7 @@ export default function TimeMachineView({
   const baseSelectedMatch =
     archiveMatches.find((m) => m.id === activeSelectedId) ||
     archiveMatches[0] ||
-    HISTORIC_MATCHES[0];
+    null;
 
   // Hydrate the selected archived match with real per-match ESPN telemetry when loaded
   const hasHydratedContext = Boolean(
@@ -428,6 +430,19 @@ export default function TimeMachineView({
       accent: "border-l-[#D2F865]/70",
     };
   };
+
+  if (!selectedMatch) {
+    return (
+      <div className="kpi-deck-card p-10 text-center space-y-2">
+        <p className="text-sm font-medium text-white">
+          No recent completed matches found for {clubName}.
+        </p>
+        <p className="text-xs text-[#8A8D96]">
+          Check back after the next full-time result or switch clubs to browse match archives.
+        </p>
+      </div>
+    );
+  }
 
   const selectedOutcomeStyle = getOutcomeStyles(selectedMatch.outcome || "W");
 

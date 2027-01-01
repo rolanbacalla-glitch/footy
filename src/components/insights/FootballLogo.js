@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 
-export default function FootballLogo({ className = "w-8 h-8" }) {
+export default function FootballLogo({ className = "w-6 h-6" }) {
   return (
     <div className={`relative flex items-center justify-center shrink-0 select-none ${className}`}>
       <Image

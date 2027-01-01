@@ -30,7 +30,7 @@ export default function Footer() {
     <>
       <footer className="w-full pt-8 pb-6 mt-4 border-t border-white/[0.06] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#8A8D96]">
         <div>
-          © {new Date().getFullYear()} Football Insights · Independent football scores &amp; tactical tracker
+          © <span suppressHydrationWarning>{new Date().toLocaleDateString("en-GB", { year: "numeric", timeZone: "Europe/London" })}</span>{" "}Football Insights · Independent football scores &amp; tactical tracker
         </div>
 
         <nav

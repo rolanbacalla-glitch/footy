@@ -21,7 +21,7 @@ const WORKSPACE_META = {
   },
   "club-news": {
     title: "Club News",
-    subtitle: "Verified press wire & squad headlines",
+    subtitle: "Top stories, transfers & squad headlines",
   },
   "match-archives": {
     title: "Match Archives",

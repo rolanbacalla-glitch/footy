@@ -200,6 +200,7 @@ export default function FixturesTimelineRail({
   const todayLabel = new Date().toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
+    timeZone: "Europe/London",
   });
 
   const handleStepFixture = (dir) => {
@@ -243,7 +244,7 @@ export default function FixturesTimelineRail({
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
-            <span className="whitespace-nowrap tabular-nums">{todayLabel}</span>
+            <span className="whitespace-nowrap tabular-nums" suppressHydrationWarning>{todayLabel}</span>
             <button
               type="button"
               onClick={() => handleStepFixture(1)}
@@ -344,6 +345,7 @@ export default function FixturesTimelineRail({
                           ? dateObj.toLocaleDateString("en-GB", {
                               day: "numeric",
                               month: "short",
+                              timeZone: "Europe/London",
                             })
                           : "FT";
                         const outcome = parseMatchOutcome(fx);
@@ -440,6 +442,7 @@ export default function FixturesTimelineRail({
                         ? "bg-[#FF2636] text-white shadow-[0_0_16px_rgba(255,38,54,0.45)]"
                         : "bg-[#D2F865] text-[#0E100C] shadow-[0_0_16px_rgba(210,248,101,0.3)]"
                     }`}
+                    suppressHydrationWarning
                   >
                     {liveFixtures.length > 0 || activeMatch?.isLive ? "LIVE NOW" : `TODAY · ${todayLabel}`}
                   </span>
@@ -550,6 +553,7 @@ export default function FixturesTimelineRail({
                           ? dateObj.toLocaleDateString("en-GB", {
                               day: "numeric",
                               month: "short",
+                              timeZone: "Europe/London",
                             })
                           : "TBC";
                         const shortTime = dateObj

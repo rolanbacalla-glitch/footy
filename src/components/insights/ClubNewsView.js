@@ -1,93 +1,258 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import { RefreshCw, ArrowUpRight, AlertCircle } from "lucide-react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import {
+  RefreshCw,
+  ArrowUpRight,
+  AlertCircle,
+  Play,
+  Newspaper,
+} from "lucide-react";
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
 import { SlidingSegmentedTabs } from "./SlidingSegmentedTabs";
+import ClubBadge from "./ClubBadge";
 
 const REFRESH_INTERVAL_MS = 3 * 60 * 1000;
 
 const FEED_TABS = [
   { id: "all", label: "All Sources" },
-  { id: "google-news", label: "Google News" },
+  { id: "espn", label: "ESPN" },
   { id: "bbc-sport", label: "BBC Sport" },
-  { id: "the-guardian", label: "The Guardian" },
+  { id: "google-news", label: "Press Wire" },
 ];
 
 const TOPIC_FILTERS = [
-  { id: "all", label: "All Headlines", keywords: [] },
-  {
-    id: "transfers",
-    label: "Transfers",
-    keywords: [
-      "transfer",
-      "sign",
-      "bid",
-      "target",
-      "contract",
-      "deal",
-      "scout",
-      "window",
-      "swap",
-      "loan",
-    ],
-  },
-  {
-    id: "matchday",
-    label: "Matchday",
-    keywords: [
-      "match",
-      "goal",
-      "win",
-      "draw",
-      "defeat",
-      "premier league",
-      "champions league",
-      "fixture",
-      "lineup",
-      "score",
-    ],
-  },
-  {
-    id: "injuries",
-    label: "Fitness & Squad",
-    keywords: [
-      "injury",
-      "fit",
-      "return",
-      "squad",
-      "training",
-      "blow",
-      "boost",
-      "suspension",
-      "ruled out",
-    ],
-  },
+  { id: "all", label: "All" },
+  { id: "matchday", label: "Matchday" },
+  { id: "transfers", label: "Transfers" },
+  { id: "injuries", label: "Squad & Fitness" },
+  { id: "video", label: "Video" },
 ];
 
-function formatRelativeTime(isoDate) {
+const SORT_TABS = [
+  { id: "top", label: "Top" },
+  { id: "latest", label: "Latest" },
+];
+
+function isSafeExternalUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function formatShortDateLondon(isoDate) {
+  if (!isoDate) return "";
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/London",
+  });
+}
+
+function formatUkDateTime(isoDate) {
+  if (!isoDate) return "";
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Europe/London",
+  });
+}
+
+function formatRelativeTime(isoDate, nowMs) {
   if (!isoDate) return "Recent";
-  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const ts = new Date(isoDate).getTime();
+  if (Number.isNaN(ts)) return "Recent";
+  if (!nowMs) return formatShortDateLondon(isoDate);
+  const diffMs = Math.max(0, nowMs - ts);
   const mins = Math.max(1, Math.floor(diffMs / 60000));
   if (mins < 60) return `${mins}m ago`;
   const hours = Math.floor(mins / 60);
   if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days}d ago`;
-  return new Date(isoDate).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-  });
+  return formatShortDateLondon(isoDate);
 }
 
-function formatUkDateTime(isoDate) {
-  if (!isoDate) return "";
-  return new Date(isoDate).toLocaleString("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+function getCategoryAccentClass(category) {
+  switch (category) {
+    case "transfers":
+      return "text-[#D2F865]";
+    case "matchday":
+      return "text-[#8DA2F8]";
+    case "injuries":
+      return "text-[#F4BA5B]";
+    case "video":
+      return "text-[#63B3BF]";
+    default:
+      return "text-[#B7BAC3]";
+  }
+}
+
+function ArticleThumbnail({
+  article,
+  clubInfo,
+  className = "",
+  priority = false,
+  showPlayOverlay = true,
+  compactFallback = false,
+}) {
+  const [failedUrls, setFailedUrls] = useState(() => ({}));
+
+  const primary = isSafeExternalUrl(article.imageUrl) ? article.imageUrl : null;
+  const fallback =
+    isSafeExternalUrl(article.fallbackImageUrl) &&
+    article.fallbackImageUrl !== primary
+      ? article.fallbackImageUrl
+      : null;
+
+  const activeSrc =
+    primary && !failedUrls[primary]
+      ? primary
+      : fallback && !failedUrls[fallback]
+      ? fallback
+      : null;
+
+  const handleError = (src) => {
+    setFailedUrls((prev) => ({ ...prev, [src]: true }));
+  };
+
+  if (!activeSrc) {
+    return (
+      <div
+        className={`relative overflow-hidden flex items-center justify-center bg-[#181A20] ${className}`}
+        style={{
+          backgroundImage: `radial-gradient(circle at 80% 20%, ${clubInfo.primaryColor}33 0%, rgba(24, 26, 32, 0.96) 72%)`,
+        }}
+        aria-hidden="true"
+      >
+        <div className="flex flex-col items-center justify-center gap-1.5 px-3 text-center">
+          <ClubBadge
+            clubId={clubInfo.id}
+            name={clubInfo.name}
+            shortName={clubInfo.shortName}
+            primaryColor={clubInfo.primaryColor}
+            secondaryColor={clubInfo.secondaryColor}
+            size={compactFallback ? "sm" : "md"}
+          />
+          {!compactFallback && (
+            <span className="text-[11px] font-medium text-[#B7BAC3] line-clamp-1">
+              {article.publisher}
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`relative overflow-hidden bg-[#121318] ${className}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={activeSrc}
+        alt={article.title}
+        referrerPolicy="no-referrer"
+        loading={priority ? "eager" : "lazy"}
+        decoding="async"
+        onError={() => handleError(activeSrc)}
+        className="w-full h-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+      />
+      {showPlayOverlay && article.isVideo && (
+        <span
+          className="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/20 transition-colors"
+          aria-hidden="true"
+        >
+          <span className="w-10 h-10 rounded-full bg-[#0E0F12]/85 border border-white/20 flex items-center justify-center text-[#D2F865] shadow-lg">
+            <Play className="w-4 h-4 fill-current ml-0.5" />
+          </span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function ArticleMetaLine({ article, nowMs, showAuthor = false }) {
+  const categoryLabel = article.categoryLabel || "Club Update";
+  const categoryColor = getCategoryAccentClass(article.category);
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8A8D96] leading-snug">
+      <span className={`font-medium ${categoryColor}`}>{categoryLabel}</span>
+      <span aria-hidden="true" className="text-white/20">
+        ·
+      </span>
+      <span className="text-[#C8CBD2] font-medium truncate max-w-[180px]">
+        {article.publisher}
+      </span>
+      {showAuthor && article.author && (
+        <>
+          <span aria-hidden="true" className="text-white/20 hidden sm:inline">
+            ·
+          </span>
+          <span className="hidden sm:inline truncate max-w-[140px]">
+            {article.author}
+          </span>
+        </>
+      )}
+      <span aria-hidden="true" className="text-white/20">
+        ·
+      </span>
+      <span className="font-mono tabular-nums whitespace-nowrap" suppressHydrationWarning>
+        {formatRelativeTime(article.publishedAt, nowMs)}
+      </span>
+    </div>
+  );
+}
+
+function NewsSkeleton() {
+  return (
+    <div className="space-y-5" aria-busy="true" aria-label="Loading club news">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-7 kpi-deck-card overflow-hidden animate-pulse">
+          <div className="aspect-[16/9] bg-white/[0.06]" />
+          <div className="p-6 space-y-3">
+            <div className="h-3 w-44 bg-white/[0.08] rounded" />
+            <div className="h-6 w-4/5 bg-white/[0.1] rounded" />
+            <div className="h-4 w-full bg-white/[0.06] rounded" />
+          </div>
+        </div>
+        <div className="lg:col-span-5 kpi-deck-card p-5 divide-y divide-white/[0.06] animate-pulse flex flex-col justify-between">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="py-4 first:pt-0 last:pb-0 flex gap-4">
+              <div className="flex-1 space-y-2.5">
+                <div className="h-3 w-28 bg-white/[0.08] rounded" />
+                <div className="h-4 w-full bg-white/[0.1] rounded" />
+                <div className="h-4 w-3/4 bg-white/[0.08] rounded" />
+              </div>
+              <div className="w-28 aspect-[16/10] rounded-xl bg-white/[0.06] shrink-0" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="kpi-deck-card divide-y divide-white/[0.06] animate-pulse">
+        {[1, 2, 3].map((i) => (
+          <div key={i} className="p-5 flex gap-4 justify-between">
+            <div className="flex-1 space-y-2.5">
+              <div className="h-3 w-36 bg-white/[0.08] rounded" />
+              <div className="h-4 w-3/4 bg-white/[0.1] rounded" />
+              <div className="h-3 w-full bg-white/[0.06] rounded" />
+            </div>
+            <div className="w-32 aspect-[16/10] rounded-xl bg-white/[0.06] shrink-0 hidden sm:block" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export default function ClubNewsView({ selectedClubId = "364" }) {
@@ -97,15 +262,28 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
   const [error, setError] = useState(null);
   const [selectedFeed, setSelectedFeed] = useState("all");
   const [selectedTopic, setSelectedTopic] = useState("all");
-  const loading = loadedClubId !== selectedClubId;
+  const [sortMode, setSortMode] = useState("top");
+  const [nowMs, setNowMs] = useState(0);
 
+  const wireRef = useRef(null);
+  const payloadRef = useRef(null);
+
+  const loading = loadedClubId !== selectedClubId;
   const clubInfo =
     PREMIER_LEAGUE_MANAGERS[selectedClubId] || PREMIER_LEAGUE_MANAGERS["364"];
 
-  const payloadRef = useRef(null);
   useEffect(() => {
     payloadRef.current = payload;
   }, [payload]);
+
+  useEffect(() => {
+    const syncTimer = window.setTimeout(() => setNowMs(Date.now()), 0);
+    const tickId = window.setInterval(() => setNowMs(Date.now()), 60000);
+    return () => {
+      window.clearTimeout(syncTimer);
+      window.clearInterval(tickId);
+    };
+  }, []);
 
   const fetchNews = useCallback(
     async (forceRefresh = false) => {
@@ -113,13 +291,14 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
         if (forceRefresh) setRefreshing(true);
         setError(null);
         const url = forceRefresh
-          ? `/api/club-news?teamId=${selectedClubId}&refresh=1`
-          : `/api/club-news?teamId=${selectedClubId}`;
+          ? `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}&refresh=1`
+          : `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}`;
 
         const res = await fetch(url);
         if (!res.ok) throw new Error(`Feed unavailable (HTTP ${res.status})`);
         const data = await res.json();
         setPayload(data);
+        setNowMs(Date.now());
       } catch (err) {
         if (!payloadRef.current?.articles?.length) {
           setError(
@@ -141,13 +320,14 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
       try {
         if (forceRefresh && active) setRefreshing(true);
         const url = forceRefresh
-          ? `/api/club-news?teamId=${selectedClubId}&refresh=1`
-          : `/api/club-news?teamId=${selectedClubId}`;
+          ? `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}&refresh=1`
+          : `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}`;
         const res = await fetch(url);
         if (!res.ok) throw new Error(`Feed unavailable (HTTP ${res.status})`);
         const data = await res.json();
         if (active) {
           setPayload(data);
+          setNowMs(Date.now());
           setError(null);
         }
       } catch (err) {
@@ -176,277 +356,569 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
     };
   }, [selectedClubId, clubInfo.name]);
 
-  const rawList =
-    selectedFeed === "all"
-      ? payload?.articles || []
-      : payload?.bySource?.[selectedFeed] || [];
+  const allArticles = useMemo(() => payload?.articles || [], [payload]);
 
-  const activeTopic =
-    TOPIC_FILTERS.find((t) => t.id === selectedTopic) || TOPIC_FILTERS[0];
+  const filteredArticles = useMemo(() => {
+    const base =
+      selectedFeed === "all"
+        ? allArticles
+        : payload?.bySource?.[selectedFeed] || [];
 
-  const displayedArticles =
-    activeTopic.keywords.length === 0
-      ? rawList.slice(0, 10)
-      : rawList
-          .filter((article) => {
-            const haystack =
-              `${article.title} ${article.summary}`.toLowerCase();
-            return activeTopic.keywords.some((kw) => haystack.includes(kw));
-          })
-          .slice(0, 10);
+    const byTopic =
+      selectedTopic === "all"
+        ? base
+        : base.filter((article) => article.category === selectedTopic);
 
-  const leadArticle = displayedArticles[0] || null;
-  const remainingArticles = displayedArticles.slice(1);
+    const sorted = [...byTopic];
+    if (sortMode === "latest") {
+      sorted.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+    } else {
+      sorted.sort(
+        (a, b) =>
+          (b.importanceScore || 0) - (a.importanceScore || 0) ||
+          (b.timestamp || 0) - (a.timestamp || 0)
+      );
+    }
+    return sorted;
+  }, [allArticles, payload, selectedFeed, selectedTopic, sortMode]);
+
+  const showTopShowcase =
+    selectedFeed === "all" &&
+    selectedTopic === "all" &&
+    sortMode === "top" &&
+    (payload?.topStories?.length || 0) >= 2;
+
+  const leadArticle = useMemo(() => {
+    if (showTopShowcase) return payload.topStories[0];
+    return filteredArticles[0] || null;
+  }, [showTopShowcase, payload, filteredArticles]);
+
+  const secondaryTopArticles = useMemo(() => {
+    if (showTopShowcase) return payload.topStories.slice(1, 4);
+    return [];
+  }, [showTopShowcase, payload]);
+
+  const wireArticles = useMemo(() => {
+    const excluded = new Set();
+    if (leadArticle?.id) excluded.add(leadArticle.id);
+    for (const s of secondaryTopArticles) excluded.add(s.id);
+    return filteredArticles.filter((a) => !excluded.has(a.id));
+  }, [filteredArticles, leadArticle, secondaryTopArticles]);
+
+  const videoClips = useMemo(
+    () => allArticles.filter((a) => a.isVideo && a.imageUrl).slice(0, 2),
+    [allArticles]
+  );
+
+  const topicBreakdown = useMemo(() => {
+    const counts = payload?.categoryCounts || {};
+    return [
+      { id: "matchday", label: "Matchday", count: counts.matchday || 0 },
+      { id: "transfers", label: "Transfers", count: counts.transfers || 0 },
+      { id: "injuries", label: "Squad & Fitness", count: counts.injuries || 0 },
+      { id: "video", label: "Video & Clips", count: counts.video || 0 },
+    ].filter((t) => t.count > 0);
+  }, [payload]);
+
+  const handleSelectTopicFromSidebar = (topicId) => {
+    setSelectedFeed("all");
+    setSelectedTopic((prev) => (prev === topicId ? "all" : topicId));
+    wireRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
-    <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-      {/* Main 8-Col Editorial Wire */}
-      <div className="xl:col-span-8 space-y-5 min-w-0">
-        {/* Streamlined Filter Toolbar */}
-        <div className="glass-card p-5 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <SlidingSegmentedTabs
-              tabs={FEED_TABS}
-              value={selectedFeed}
-              onChange={setSelectedFeed}
-              layoutId="news-feed-pill"
-              ariaLabel="Filter news by source"
-              size="md"
-            />
+    <div className="w-full space-y-5">
+      {/* Compact Unified Filter Toolbar */}
+      <div className="kpi-deck-card p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <SlidingSegmentedTabs
+            tabs={FEED_TABS}
+            value={selectedFeed}
+            onChange={setSelectedFeed}
+            layoutId="news-feed-pill"
+            ariaLabel="Filter news by source"
+            size="md"
+          />
 
-            <button
-              type="button"
-              onClick={() => fetchNews(true)}
-              disabled={refreshing}
-              className="min-h-[36px] self-start sm:self-auto flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-xs font-medium text-white transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 text-[#D2F865] ${
-                  refreshing ? "animate-spin" : ""
-                }`}
+          <button
+            type="button"
+            onClick={() => fetchNews(true)}
+            disabled={refreshing}
+            className="min-h-[38px] self-start sm:self-auto flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-xs font-medium text-white transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            <RefreshCw
+              className={`w-3.5 h-3.5 text-[#D2F865] ${
+                refreshing ? "animate-spin" : ""
+              }`}
+            />
+            <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.06]">
+          <SlidingSegmentedTabs
+            tabs={TOPIC_FILTERS}
+            value={selectedTopic}
+            onChange={setSelectedTopic}
+            layoutId="news-topic-pill"
+            ariaLabel="Filter news by topic"
+            variant="glass"
+            size="sm"
+          />
+
+          <div className="flex items-center gap-3 ml-auto">
+            {selectedFeed === "all" && (
+              <SlidingSegmentedTabs
+                tabs={SORT_TABS}
+                value={sortMode}
+                onChange={setSortMode}
+                layoutId="news-sort-pill"
+                ariaLabel="Sort news stories"
+                variant="glass"
+                size="xs"
               />
-              <span>{refreshing ? "Refreshing…" : "Refresh Wire"}</span>
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/[0.06]">
-            <SlidingSegmentedTabs
-              tabs={TOPIC_FILTERS}
-              value={selectedTopic}
-              onChange={setSelectedTopic}
-              layoutId="news-topic-pill"
-              ariaLabel="Filter news by topic"
-              variant="glass"
-              size="sm"
-            />
-
+            )}
             {payload?.fetchedAt && (
-              <span className="text-xs text-[#6F727C] font-mono tabular-nums">
-                Updated {formatRelativeTime(payload.fetchedAt)}
+              <span
+                className="text-xs text-[#6F727C] font-mono tabular-nums whitespace-nowrap hidden md:inline"
+                suppressHydrationWarning
+              >
+                Updated {formatRelativeTime(payload.fetchedAt, nowMs)}
               </span>
             )}
           </div>
         </div>
-
-        {/* Loading Skeleton */}
-        {loading && !payload && (
-          <div className="space-y-4">
-            <div className="glass-card-deep p-6 animate-pulse space-y-3">
-              <div className="h-3 w-36 bg-white/10 rounded" />
-              <div className="h-6 w-3/4 bg-white/12 rounded" />
-              <div className="h-4 w-full bg-white/8 rounded" />
-            </div>
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="glass-card p-5 animate-pulse space-y-2">
-                <div className="h-3 w-28 bg-white/10 rounded" />
-                <div className="h-4 w-4/5 bg-white/12 rounded" />
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Error State */}
-        {error && !displayedArticles.length && (
-          <div className="glass-card p-6 border-[#F26E7C]/30 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-[#F26E7C] shrink-0 mt-0.5" />
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-semibold text-white">
-                News Feeds Temporarily Unavailable
-              </h3>
-              <p className="text-xs text-[#8A8D96] leading-relaxed">{error}</p>
-              <button
-                type="button"
-                onClick={() => fetchNews(true)}
-                className="text-xs font-medium text-[#D2F865] hover:underline pt-1 cursor-pointer"
-              >
-                Try fetching again
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Empty State */}
-        {!loading && displayedArticles.length === 0 && !error && (
-          <div className="glass-card p-8 text-center text-[#8A8D96] space-y-1.5">
-            <p className="text-sm font-medium text-white">
-              No headlines match this filter.
-            </p>
-            <p className="text-xs">
-              Switch back to All Sources or All Headlines to view the full wire.
-            </p>
-          </div>
-        )}
-
-        {/* Lead Story */}
-        {leadArticle && (
-          <article className="glass-card-deep p-6 sm:p-7 group">
-            <div className="flex items-center justify-between gap-2 text-xs text-[#8A8D96] mb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-[#D2F865] font-medium">
-                  {leadArticle.feedName}
-                </span>
-                <span aria-hidden="true">·</span>
-                <span>{leadArticle.publisher}</span>
-              </div>
-              <span className="font-mono tabular-nums">
-                {formatRelativeTime(leadArticle.publishedAt)}
-              </span>
-            </div>
-
-            <a
-              href={leadArticle.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-display text-lg sm:text-xl font-semibold text-white tracking-tight leading-snug group-hover:text-[#D2F865] transition-colors flex items-start justify-between gap-4"
-            >
-              <span>{leadArticle.title}</span>
-              <ArrowUpRight className="w-5 h-5 shrink-0 text-[#8A8D96] group-hover:text-[#D2F865] transition-colors mt-0.5" />
-            </a>
-
-            {leadArticle.summary && (
-              <p className="text-sm text-[#B7BAC3] leading-relaxed mt-3 max-w-[68ch]">
-                {leadArticle.summary}
-              </p>
-            )}
-
-            <div className="mt-5 pt-4 border-t border-white/[0.06] flex items-center justify-between text-xs text-[#6F727C]">
-              <span>Full coverage on {leadArticle.publisher}</span>
-              <span className="font-mono tabular-nums">
-                {formatUkDateTime(leadArticle.publishedAt)}
-              </span>
-            </div>
-          </article>
-        )}
-
-        {/* Clean Remaining Wire List */}
-        {remainingArticles.length > 0 && (
-          <div className="glass-card divide-y divide-white/[0.06]">
-            {remainingArticles.map((article, idx) => (
-              <article
-                key={article.id}
-                className="p-5 hover:bg-white/[0.025] transition-colors group"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs text-[#8A8D96] mb-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[#5E616B]">
-                      {String(idx + 2).padStart(2, "0")}
-                    </span>
-                    <span className="text-[#B7BAC3] font-medium">
-                      {article.feedName}
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="truncate">{article.publisher}</span>
-                  </div>
-                  <span className="font-mono tabular-nums shrink-0">
-                    {formatRelativeTime(article.publishedAt)}
-                  </span>
-                </div>
-
-                <a
-                  href={article.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm sm:text-[15px] font-medium text-white leading-snug group-hover:text-[#D2F865] transition-colors flex items-start justify-between gap-3"
-                >
-                  <span>{article.title}</span>
-                  <ArrowUpRight className="w-4 h-4 shrink-0 text-[#6F727C] group-hover:text-[#D2F865] mt-0.5" />
-                </a>
-
-                {article.summary && (
-                  <p className="text-xs text-[#8A8D96] line-clamp-2 leading-relaxed mt-1.5">
-                    {article.summary}
-                  </p>
-                )}
-              </article>
-            ))}
-          </div>
-        )}
       </div>
 
-      {/* Right 4-Col Club Command & Sources Panel */}
-      <div className="xl:col-span-4 space-y-5">
-        <div className="glass-card p-5 space-y-4">
-          <h3 className="font-display text-sm font-semibold text-white">
-            {clubInfo.name} Technical Staff
-          </h3>
-          <div className="space-y-2.5 text-xs">
-            <div className="flex justify-between py-2 border-b border-white/[0.06]">
-              <span className="text-[#8A8D96]">Head Coach</span>
-              <span className="text-white font-medium">{clubInfo.manager}</span>
+      {/* Loading State */}
+      {loading && !payload && <NewsSkeleton />}
+
+      {/* Error State */}
+      {error && filteredArticles.length === 0 && (
+        <div className="kpi-deck-card p-6 border-[#F26E7C]/30 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-[#F26E7C] shrink-0 mt-0.5" />
+          <div className="space-y-1.5">
+            <h3 className="text-sm font-semibold text-white">
+              News feeds temporarily unavailable
+            </h3>
+            <p className="text-xs text-[#8A8D96] leading-relaxed">{error}</p>
+            <button
+              type="button"
+              onClick={() => fetchNews(true)}
+              className="text-xs font-medium text-[#D2F865] hover:underline pt-1 cursor-pointer"
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {!loading && filteredArticles.length === 0 && !error && (
+        <div className="kpi-deck-card p-10 text-center space-y-2">
+          <Newspaper className="w-6 h-6 text-[#5E616B] mx-auto" />
+          <p className="text-sm font-medium text-white">
+            No stories match this filter.
+          </p>
+          <p className="text-xs text-[#8A8D96]">
+            Try switching back to All Sources or All topics to see the latest {clubInfo.name} coverage.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedFeed("all");
+              setSelectedTopic("all");
+            }}
+            className="mt-2 inline-flex items-center px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.1] text-xs font-medium text-[#D2F865] transition-colors cursor-pointer"
+          >
+            Reset filters
+          </button>
+        </div>
+      )}
+
+      {/* TIER 1 & TIER 2: Full-Width Top Stories Editorial Showcase */}
+      {showTopShowcase && leadArticle && (
+        <section aria-labelledby="top-stories-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2 px-1">
+            <h2
+              id="top-stories-heading"
+              className="font-display text-base sm:text-lg font-semibold text-white tracking-tight"
+            >
+              Top Stories
+            </h2>
+            <span className="text-xs text-[#6F727C] tabular-nums">
+              Ranked by club relevance, source & recency
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* Lead Hero Story (7 Columns) */}
+            <article className="lg:col-span-7 kpi-deck-card overflow-hidden flex flex-col group">
+              <a
+                href={isSafeExternalUrl(leadArticle.url) ? leadArticle.url : "#"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex flex-col h-full focus-visible:outline-none"
+              >
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#121318]">
+                  <ArticleThumbnail
+                    key={`${leadArticle.id}-${leadArticle.imageUrl || "none"}`}
+                    article={leadArticle}
+                    clubInfo={clubInfo}
+                    priority
+                    className="w-full h-full"
+                  />
+                  <div
+                    className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#16181E] via-[#16181E]/40 to-transparent pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </div>
+
+                <div className="p-5 sm:p-6 flex flex-col flex-1 justify-between gap-4">
+                  <div className="space-y-2.5">
+                    <ArticleMetaLine article={leadArticle} nowMs={nowMs} showAuthor />
+                    <h3 className="font-display text-xl sm:text-[24px] font-semibold text-white tracking-[-0.02em] leading-snug text-balance group-hover:text-[#D2F865] transition-colors">
+                      {leadArticle.title}
+                    </h3>
+                    {leadArticle.summary && (
+                      <p className="text-sm text-[#B7BAC3] leading-relaxed line-clamp-2 max-w-[66ch]">
+                        {leadArticle.summary}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-3.5 border-t border-white/[0.06] flex items-center justify-between gap-3 text-xs text-[#8A8D96]">
+                    <span className="inline-flex items-center gap-1.5 text-[#D4D6DC] group-hover:text-[#D2F865] transition-colors font-medium">
+                      Read on {leadArticle.publisher}
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </span>
+                    <span className="font-mono tabular-nums text-[#6F727C]" suppressHydrationWarning>
+                      {formatUkDateTime(leadArticle.publishedAt)}
+                    </span>
+                  </div>
+                </div>
+              </a>
+            </article>
+
+            {/* 3 Important Secondary Stories (5 Columns) */}
+            <div className="lg:col-span-5 kpi-deck-card p-5 flex flex-col justify-between divide-y divide-white/[0.07]">
+              {secondaryTopArticles.map((article) => (
+                <article
+                  key={article.id}
+                  className="py-4 first:pt-0 last:pb-0 flex-1 flex items-center group"
+                >
+                  <a
+                    href={isSafeExternalUrl(article.url) ? article.url : "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full flex items-start justify-between gap-4"
+                  >
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <ArticleMetaLine article={article} nowMs={nowMs} />
+                      <h3 className="text-[15px] font-semibold text-white leading-snug text-balance line-clamp-3 group-hover:text-[#D2F865] transition-colors">
+                        {article.title}
+                      </h3>
+                      {article.summary && (
+                        <p className="text-xs text-[#8A8D96] line-clamp-1 leading-relaxed hidden sm:block">
+                          {article.summary}
+                        </p>
+                      )}
+                    </div>
+
+                    <ArticleThumbnail
+                      key={`${article.id}-${article.imageUrl || "none"}`}
+                      article={article}
+                      clubInfo={clubInfo}
+                      compactFallback
+                      className="w-28 sm:w-32 aspect-[16/10] rounded-xl shrink-0"
+                    />
+                  </a>
+                </article>
+              ))}
             </div>
-            <div className="flex justify-between py-2 border-b border-white/[0.06]">
-              <span className="text-[#8A8D96]">Nationality</span>
-              <span className="text-white">{clubInfo.nationality}</span>
+          </div>
+        </section>
+      )}
+
+      {/* Non-Showcase Lead Story (When Filtered by Source/Topic or Sorted by Latest) */}
+      {!showTopShowcase && leadArticle && (
+        <article className="kpi-deck-card overflow-hidden group">
+          <a
+            href={isSafeExternalUrl(leadArticle.url) ? leadArticle.url : "#"}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={
+              leadArticle.imageUrl
+                ? "grid grid-cols-1 md:grid-cols-12 items-stretch"
+                : "block p-6 sm:p-7"
+            }
+          >
+            {leadArticle.imageUrl && (
+              <div className="md:col-span-5 relative aspect-[16/9] md:aspect-auto md:min-h-[240px] bg-[#121318]">
+                <ArticleThumbnail
+                  key={`${leadArticle.id}-${leadArticle.imageUrl}`}
+                  article={leadArticle}
+                  clubInfo={clubInfo}
+                  priority
+                  className="w-full h-full"
+                />
+              </div>
+            )}
+            <div
+              className={
+                leadArticle.imageUrl
+                  ? "md:col-span-7 p-5 sm:p-6 flex flex-col justify-between gap-4"
+                  : "space-y-3"
+              }
+            >
+              <div className="space-y-2.5">
+                <ArticleMetaLine article={leadArticle} nowMs={nowMs} showAuthor />
+                <h3 className="font-display text-lg sm:text-2xl font-semibold text-white tracking-tight leading-snug text-balance group-hover:text-[#D2F865] transition-colors">
+                  {leadArticle.title}
+                </h3>
+                {leadArticle.summary && (
+                  <p className="text-sm text-[#B7BAC3] leading-relaxed line-clamp-3 max-w-[66ch]">
+                    {leadArticle.summary}
+                  </p>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between gap-3 text-xs text-[#8A8D96]">
+                <span className="inline-flex items-center gap-1.5 text-[#D4D6DC] group-hover:text-[#D2F865] transition-colors font-medium">
+                  Read on {leadArticle.publisher}
+                  <ArrowUpRight className="w-3.5 h-3.5" />
+                </span>
+                <span className="font-mono tabular-nums text-[#6F727C]" suppressHydrationWarning>
+                  {formatUkDateTime(leadArticle.publishedAt)}
+                </span>
+              </div>
             </div>
-            <div className="flex justify-between py-2 border-b border-white/[0.06]">
-              <span className="text-[#8A8D96]">Base Shape</span>
-              <span className="font-mono text-[#D2F865]">{clubInfo.formation}</span>
+          </a>
+        </article>
+      )}
+
+      {/* TIER 3: Main 8-Col Wire + 4-Col Club Context Rail */}
+      <div
+        ref={wireRef}
+        className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start scroll-mt-6"
+      >
+        {/* Left 8-Col Scannable Latest Wire */}
+        <section
+          aria-labelledby="latest-wire-heading"
+          className="xl:col-span-8 space-y-3 min-w-0"
+        >
+          {wireArticles.length > 0 && (
+            <>
+              <div className="flex items-baseline justify-between gap-2 px-1">
+                <h2
+                  id="latest-wire-heading"
+                  className="font-display text-base sm:text-lg font-semibold text-white tracking-tight"
+                >
+                  {showTopShowcase ? "Latest Wire" : "More Headlines"}
+                </h2>
+                <span className="text-xs font-mono tabular-nums text-[#6F727C]">
+                  {wireArticles.length}{" "}
+                  {wireArticles.length === 1 ? "story" : "stories"}
+                </span>
+              </div>
+
+              <div className="kpi-deck-card divide-y divide-white/[0.06]">
+                {wireArticles.map((article) => {
+                  const hasThumb = Boolean(isSafeExternalUrl(article.imageUrl));
+                  return (
+                    <article
+                      key={article.id}
+                      className="p-4 sm:p-5 hover:bg-white/[0.025] transition-colors group"
+                    >
+                      <a
+                        href={isSafeExternalUrl(article.url) ? article.url : "#"}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-start justify-between gap-4 sm:gap-5"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <ArticleMetaLine article={article} nowMs={nowMs} />
+                          <h3 className="text-[15px] sm:text-base font-medium text-white leading-snug group-hover:text-[#D2F865] transition-colors">
+                            {article.title}
+                          </h3>
+                          {article.summary && (
+                            <p className="text-xs sm:text-[13px] text-[#8A8D96] line-clamp-2 leading-relaxed max-w-[65ch]">
+                              {article.summary}
+                            </p>
+                          )}
+                        </div>
+
+                        {hasThumb ? (
+                          <ArticleThumbnail
+                            key={`${article.id}-${article.imageUrl}`}
+                            article={article}
+                            clubInfo={clubInfo}
+                            compactFallback
+                            className="w-24 sm:w-36 aspect-[16/10] rounded-xl shrink-0 mt-0.5"
+                          />
+                        ) : (
+                          <ArrowUpRight className="w-4 h-4 shrink-0 text-[#5E616B] group-hover:text-[#D2F865] transition-colors mt-1" />
+                        )}
+                      </a>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
+
+        {/* Right 4-Col Club Context & Video Rail */}
+        <aside className="xl:col-span-4 space-y-5">
+          {/* Watch & Highlights (Only when real video stories exist) */}
+          {videoClips.length > 0 && (
+            <div className="kpi-deck-card p-5 space-y-4">
+              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                <h3 className="font-display text-sm font-semibold text-white">
+                  Watch & Clips
+                </h3>
+                <span className="text-[11px] text-[#6F727C]">ESPN Video</span>
+              </div>
+              <div className="space-y-4">
+                {videoClips.map((clip) => (
+                  <a
+                    key={clip.id}
+                    href={isSafeExternalUrl(clip.url) ? clip.url : "#"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block space-y-2 group"
+                  >
+                    <ArticleThumbnail
+                      key={`${clip.id}-${clip.imageUrl}`}
+                      article={clip}
+                      clubInfo={clubInfo}
+                      className="w-full aspect-[16/9] rounded-xl"
+                    />
+                    <div className="space-y-1">
+                      <h4 className="text-xs sm:text-[13px] font-medium text-white leading-snug line-clamp-2 group-hover:text-[#D2F865] transition-colors">
+                        {clip.title}
+                      </h4>
+                      <span
+                        className="block text-[11px] font-mono tabular-nums text-[#6F727C]"
+                        suppressHydrationWarning
+                      >
+                        {formatRelativeTime(clip.publishedAt, nowMs)}
+                      </span>
+                    </div>
+                  </a>
+                ))}
+              </div>
             </div>
+          )}
+
+          {/* Clickable Topic Counts */}
+          {topicBreakdown.length > 0 && (
+            <div className="kpi-deck-card p-5 space-y-3">
+              <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.06]">
+                Browse by Topic
+              </h3>
+              <div className="divide-y divide-white/[0.06]">
+                {topicBreakdown.map((t) => {
+                  const isActive = selectedTopic === t.id && selectedFeed === "all";
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => handleSelectTopicFromSidebar(t.id)}
+                      className="w-full py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs hover:text-[#D2F865] transition-colors cursor-pointer text-left"
+                    >
+                      <span
+                        className={
+                          isActive
+                            ? "text-[#D2F865] font-medium"
+                            : "text-[#D4D6DC] font-medium"
+                        }
+                      >
+                        {t.label}
+                      </span>
+                      <span className="font-mono tabular-nums text-[#8A8D96]">
+                        {t.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Club Technical Profile */}
+          <div className="kpi-deck-card p-5 space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-white/[0.06]">
+              <ClubBadge
+                clubId={clubInfo.id}
+                name={clubInfo.name}
+                shortName={clubInfo.shortName}
+                primaryColor={clubInfo.primaryColor}
+                secondaryColor={clubInfo.secondaryColor}
+                size="sm"
+              />
+              <h3 className="font-display text-sm font-semibold text-white">
+                {clubInfo.name} Profile
+              </h3>
+            </div>
+            <dl className="space-y-2.5 text-xs">
+              <div className="flex justify-between py-2 border-b border-white/[0.06]">
+                <dt className="text-[#8A8D96]">Head Coach</dt>
+                <dd className="text-white font-medium">{clubInfo.manager}</dd>
+              </div>
+              <div className="flex justify-between py-2 border-b border-white/[0.06]">
+                <dt className="text-[#8A8D96]">Nationality</dt>
+                <dd className="text-white">{clubInfo.nationality}</dd>
+              </div>
+              <div className="flex justify-between py-2 border-b border-white/[0.06]">
+                <dt className="text-[#8A8D96]">Base Shape</dt>
+                <dd className="font-mono text-[#D2F865]">{clubInfo.formation}</dd>
+              </div>
+            </dl>
             <p className="text-xs text-[#8A8D96] leading-relaxed pt-1">
               {clubInfo.tacticalStyle}
             </p>
           </div>
-        </div>
 
-        <div className="glass-card p-5 space-y-3">
-          <h3 className="font-display text-sm font-semibold text-white pb-2 border-b border-white/[0.06]">
-            Syndication Sources
-          </h3>
-          <div className="divide-y divide-white/[0.06]">
-            {(
-              payload?.sourcesStatus || [
-                { id: "google-news", name: "Google News UK", ok: true },
-                { id: "bbc-sport", name: "BBC Sport", ok: true },
-                { id: "the-guardian", name: "The Guardian", ok: true },
-              ]
-            ).map((s) => (
-              <div
-                key={s.id}
-                className="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs"
-              >
-                <span className="inline-flex items-center gap-2 text-white font-medium min-w-0 truncate">
+          {/* Live News Sources */}
+          <div className="kpi-deck-card p-5 space-y-3">
+            <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.06]">
+              News Sources
+            </h3>
+            <div className="divide-y divide-white/[0.06]">
+              {(
+                payload?.sourcesStatus || [
+                  { id: "espn", name: "ESPN", ok: true },
+                  { id: "bbc-sport", name: "BBC Sport", ok: true },
+                  { id: "google-news", name: "Google News", ok: true },
+                ]
+              ).map((s) => (
+                <div
+                  key={s.id}
+                  className="py-2.5 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs"
+                >
+                  <span className="text-white font-medium truncate">
+                    {s.name}
+                  </span>
                   <span
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                      s.ok ? "bg-[#D2F865]" : "bg-[#F26E7C]"
+                    className={`font-mono text-[11px] tabular-nums shrink-0 ${
+                      s.ok ? "text-[#8A8D96]" : "text-[#F26E7C]"
                     }`}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{s.name}</span>
-                </span>
-                <span className="font-mono text-[11px] text-[#8A8D96] tabular-nums shrink-0">
-                  {s.ok
-                    ? typeof s.count === "number"
-                      ? `${s.count} stories`
-                      : "Synced"
-                    : "Unavailable"}
-                </span>
-              </div>
-            ))}
+                  >
+                    {s.ok
+                      ? typeof s.count === "number"
+                        ? `${s.count} stories`
+                        : "Synced"
+                      : "Unavailable"}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="text-[11px] text-[#6F727C] leading-relaxed pt-2 border-t border-white/[0.06]">
+              Headlines refresh every 3 minutes from ESPN, BBC Sport, and UK press wires. Article links open directly on the publisher site where available.
+            </p>
           </div>
-          <p className="text-[11px] text-[#6F727C] leading-relaxed pt-2 border-t border-white/[0.06]">
-            Headlines are aggregated directly from open UK sports RSS feeds with automatic 3-minute refreshes.
-          </p>
-        </div>
+        </aside>
       </div>
     </div>
   );

@@ -803,7 +803,7 @@ export default function ScoresFixturesView({
             <span>
               Select any Premier League fixture to open it directly in Match Centre.
             </span>
-            <span className="font-mono tabular-nums">
+            <span className="font-mono tabular-nums" suppressHydrationWarning>
               {activePayload?.updatedAt
                 ? `Updated ${new Date(activePayload.updatedAt).toLocaleTimeString("en-GB", {
                     hour: "2-digit",

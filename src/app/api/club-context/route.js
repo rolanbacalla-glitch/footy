@@ -1155,7 +1155,7 @@ export async function GET(request) {
       preMatch: {
         kickoffHour,
         winProbability,
-        winProbabilitySource: `Live Premier League Standings (#${clubStanding.rank} vs #${oppStanding.rank}) & Opta Power Rankings`,
+        winProbabilitySource: `Modeled estimate from live Premier League standings (#${clubStanding.rank} vs #${oppStanding.rank}) & recent form`,
         projectedXg: isSelectedHome ? [2.28, 1.04] : [1.18, 2.06],
         form: {
           home: isSelectedHome ? clubForm : ["W", "D", "L", "W", "D", "W"],

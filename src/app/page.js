@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { MotionConfig } from "motion/react";
 import { ArrowLeft, History } from "lucide-react";
 import SidebarNav from "../components/insights/SidebarNav";
@@ -92,8 +92,12 @@ function resolveTabName(raw) {
 }
 
 export default function FootballInsightsDashboard() {
-  const [activeTab, setActiveTabState] = useState(() => {
-    if (typeof window === "undefined") return "boot-room";
+  const [activeTab, setActiveTabState] = useState("boot-room");
+  const [selectedClubId, setSelectedClubIdState] = useState("364");
+  const hasHydratedPrefsRef = useRef(false);
+
+  // Hydrate persisted tab & club preferences after mount so SSR and initial client render match.
+  useEffect(() => {
     const fromHash = resolveTabName(window.location.hash);
     let fromQuery = null;
     try {
@@ -103,25 +107,28 @@ export default function FootballInsightsDashboard() {
       // Ignore
     }
     let fromStorage = null;
+    let storedClub = null;
     try {
-      fromStorage = resolveTabName(
-        localStorage.getItem("football_active_tab") ||
-          localStorage.getItem("anfield_active_tab")
-      );
+      fromStorage = resolveTabName(localStorage.getItem("football_active_tab"));
+      storedClub = localStorage.getItem("football_selected_club");
     } catch {
       // Storage unavailable
     }
-    return fromHash || fromQuery || fromStorage || "boot-room";
-  });
 
-  const [selectedClubId, setSelectedClubIdState] = useState(() => {
-    if (typeof window === "undefined") return "364";
-    try {
-      return localStorage.getItem("football_selected_club") || "364";
-    } catch {
-      return "364";
-    }
-  });
+    const nextTab = fromHash || fromQuery || fromStorage;
+    const validClub =
+      storedClub && PREMIER_LEAGUE_MANAGERS[storedClub] ? storedClub : null;
+
+    hasHydratedPrefsRef.current = true;
+    queueMicrotask(() => {
+      if (nextTab && nextTab !== "boot-room") {
+        setActiveTabState(nextTab);
+      }
+      if (validClub && validClub !== "364") {
+        setSelectedClubIdState(validClub);
+      }
+    });
+  }, []);
 
   const selectedClub =
     PREMIER_LEAGUE_MANAGERS[selectedClubId] || PREMIER_LEAGUE_MANAGERS["364"];
@@ -359,9 +366,9 @@ export default function FootballInsightsDashboard() {
     return () => clearInterval(interval);
   }, []);
 
-  // Sync URL hash with active tab
+  // Sync URL hash with active tab after client preference hydration
   useEffect(() => {
-    if (window.location.hash !== `#${activeTab}`) {
+    if (hasHydratedPrefsRef.current && window.location.hash !== `#${activeTab}`) {
       window.history.replaceState(null, "", `#${activeTab}`);
     }
     const handleHashChange = () => {
@@ -531,6 +538,7 @@ export default function FootballInsightsDashboard() {
           month: "short",
           hour: "2-digit",
           minute: "2-digit",
+          timeZone: "Europe/London",
         })
       : "Upcoming Matchday";
 
@@ -619,18 +627,26 @@ export default function FootballInsightsDashboard() {
       ? liveFactData
       : null;
 
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [nowMs, setNowMs] = useState(0);
   const recentFullTimeMatch = clubLiveFactData?.recentFullTimeMatch || null;
   const recentFullTimeHideMs = recentFullTimeMatch?.hideAtIso
     ? new Date(recentFullTimeMatch.hideAtIso).getTime()
     : null;
 
   useEffect(() => {
-    if (!recentFullTimeHideMs || Number.isNaN(recentFullTimeHideMs)) return;
+    const syncTimer = setTimeout(() => setNowMs(Date.now()), 0);
+    if (!recentFullTimeHideMs || Number.isNaN(recentFullTimeHideMs)) {
+      return () => clearTimeout(syncTimer);
+    }
     const remaining = recentFullTimeHideMs - Date.now();
-    if (remaining <= 0) return;
-    const timer = setTimeout(() => setNowMs(Date.now()), remaining + 1000);
-    return () => clearTimeout(timer);
+    if (remaining <= 0) {
+      return () => clearTimeout(syncTimer);
+    }
+    const hideTimer = setTimeout(() => setNowMs(Date.now()), remaining + 1000);
+    return () => {
+      clearTimeout(syncTimer);
+      clearTimeout(hideTimer);
+    };
   }, [recentFullTimeHideMs]);
 
   const isWithinPostMatchWindow = Boolean(

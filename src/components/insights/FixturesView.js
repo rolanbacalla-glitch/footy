@@ -9,7 +9,11 @@ function formatMonthKey(isoDate) {
   if (!isoDate) return "Scheduled";
   const d = new Date(isoDate);
   if (Number.isNaN(d.getTime())) return "Scheduled";
-  return d.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return d.toLocaleDateString("en-GB", {
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/London",
+  });
 }
 
 export default function FixturesView({
@@ -150,6 +154,7 @@ export default function FixturesView({
                           weekday: "short",
                           day: "numeric",
                           month: "short",
+                          timeZone: "Europe/London",
                         })
                       : "TBC";
                   const timeStr =

@@ -58,8 +58,11 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const playerId = searchParams.get("playerId");
 
-  if (!playerId) {
-    return NextResponse.json({ error: "playerId query parameter required" }, { status: 400 });
+  if (!playerId || !/^[a-z0-9_-]{1,48}$/i.test(playerId)) {
+    return NextResponse.json(
+      { error: "Valid playerId query parameter required" },
+      { status: 400 }
+    );
   }
 
   // Support direct numeric athlete IDs or slug lookup

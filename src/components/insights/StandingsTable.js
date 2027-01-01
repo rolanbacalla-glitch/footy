@@ -238,11 +238,12 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
                 <span aria-hidden="true" className="mx-2 text-white/20">
                   ·
                 </span>
-                <span className="font-mono tabular-nums">
+                <span className="font-mono tabular-nums" suppressHydrationWarning>
                   Updated{" "}
                   {new Date(lastUpdated).toLocaleTimeString("en-GB", {
                     hour: "2-digit",
                     minute: "2-digit",
+                    timeZone: "Europe/London",
                   })}
                 </span>
               </>

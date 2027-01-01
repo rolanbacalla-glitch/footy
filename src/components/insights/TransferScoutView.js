@@ -385,7 +385,11 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
   const activeSimilarity = computeSimilarity(targetPlayer, benchmarkPlayer);
 
   return (
-    <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <div className="w-full space-y-4">
+      <p className="text-xs text-[#8A8D96] px-1">
+        Illustrative scouting benchmarks and modeled role-fit scores for {clubName} ({managerName}). Values are not live licensed tracking data.
+      </p>
+      <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
       {/* Left 8 Cols: Comparison Selectors & 6-Axis Radar */}
       <div className="xl:col-span-8 space-y-5 min-w-0">
         <div className="glass-card p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -779,6 +783,7 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );
