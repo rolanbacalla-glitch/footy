@@ -26,7 +26,6 @@ import {
   getMatchdayPhase,
   isLineupConfirmed,
 } from "../components/insights/PreMatchPanel";
-import { MATCH_LIBRARY } from "../data/matchLibrary";
 import { PREMIER_LEAGUE_MANAGERS } from "../data/premierLeagueManagers";
 
 const VALID_TABS = [
@@ -133,7 +132,7 @@ export default function FootballInsightsDashboard() {
   const selectedClub =
     PREMIER_LEAGUE_MANAGERS[selectedClubId] || PREMIER_LEAGUE_MANAGERS["364"];
 
-  const [selectedMatchId, setSelectedMatchId] = useState(MATCH_LIBRARY[0].id);
+  const [selectedMatchId, setSelectedMatchId] = useState("");
   const [user, setUser] = useState(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
@@ -198,11 +197,7 @@ export default function FootballInsightsDashboard() {
     setClubContextMatch(null);
     setArchiveSelectedMatchId(null);
     setLiveSchedule({ live: [], upcoming: [], recent: [] });
-    if (validId === "364") {
-      setSelectedMatchId(MATCH_LIBRARY[0].id);
-    } else {
-      setSelectedMatchId("");
-    }
+    setSelectedMatchId("");
     try {
       localStorage.setItem("football_selected_club", validId);
     } catch {
@@ -418,33 +413,8 @@ export default function FootballInsightsDashboard() {
     }
   };
 
-  // Build activeMatch with synchronous fallback
+  // Build activeMatch with live ESPN context across all 20 Premier League clubs
   const activeMatch = (() => {
-    if (
-      selectedClubId === "364" &&
-      !String(selectedMatchId).startsWith("espn-")
-    ) {
-      const libMatch =
-        MATCH_LIBRARY.find((m) => m.id === selectedMatchId) || MATCH_LIBRARY[0];
-      return {
-        ...libMatch,
-        teamId: "364",
-        clubName: selectedClub.name,
-        clubShort: selectedClub.shortName,
-        city: selectedClub.city,
-        capacity: selectedClub.capacity,
-        mainStand: selectedClub.mainStand,
-        anthem: selectedClub.anthem,
-        lat: selectedClub.lat,
-        lon: selectedClub.lon,
-        selectedManager: selectedClub.manager,
-        selectedFormation: selectedClub.formation,
-        selectedStyle: selectedClub.tacticalStyle,
-        selectedCaptain: selectedClub.captain,
-        fullSquad: clubContextMatch?.fullSquad || [],
-        standings: clubContextMatch?.standings || null,
-      };
-    }
 
     if (
       clubContextMatch &&
@@ -521,12 +491,12 @@ export default function FootballInsightsDashboard() {
         .slice(0, 3)
         .toUpperCase() || "OPP",
       stadium: targetFixture?.venue || `${oppName} Stadium`,
-      city: selectedClub.city,
-      capacity: "45,000",
+      city: "",
+      capacity: null,
       mainStand: "Main Stand",
       anthem: `${oppName} Anthem`,
-      lat: selectedClub.lat,
-      lon: selectedClub.lon,
+      lat: null,
+      lon: null,
     };
 
     const isHome = targetFixture?.isHome ?? true;
@@ -725,7 +695,7 @@ export default function FootballInsightsDashboard() {
     liveSchedule.upcoming?.[0]?.id ||
     clubLiveFactData?.recentFullTimeMatch?.id ||
     liveSchedule.recent?.[liveSchedule.recent.length - 1]?.id ||
-    MATCH_LIBRARY[0].id;
+    "";
 
   const handleReturnToCurrentMatchday = () => {
     const cached = archiveContextByKey[`${selectedClubId}:${defaultCurrentMatchId}`] || null;

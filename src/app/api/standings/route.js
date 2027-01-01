@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { fetchWithFallback } from "../../../lib/apiFallback";
 import { getTeamManagerInfo } from "../../../data/premierLeagueManagers";
 
+import { formatSeasonLabel, getCurrentSeasonLabel } from "../../../lib/season";
+
 // Cache live standings for 3 minutes
 let cachedStandings = null;
 let lastFetchedTime = 0;
@@ -74,9 +76,17 @@ export async function GET() {
       };
     });
 
+    const seasonRaw =
+      data?.children?.[0]?.standings?.seasonDisplayName ||
+      data?.children?.[0]?.name ||
+      data?.seasons?.[0]?.displayName ||
+      "";
+    const seasonLabel = formatSeasonLabel(seasonRaw) || getCurrentSeasonLabel();
+
     const payload = {
       source: `${provider} (Tier ${tier})`,
       isLive: true,
+      seasonLabel,
       lastUpdated: new Date().toISOString(),
       standings: table,
     };

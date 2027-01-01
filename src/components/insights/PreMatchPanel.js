@@ -159,7 +159,6 @@ function buildDynamicPhases(venue, capacity, mainStand, anthem, manager, kickoff
 }
 
 // ─── Open-Meteo (free, no API key) weather for active stadium at kick-off ────
-const DEFAULT_CONDITIONS = { tempC: 11, rainPct: 30, windKmh: 16, summary: "Partly cloudy" };
 
 const WEATHER_CODES = {
   0: "Clear", 1: "Mostly clear", 2: "Partly cloudy", 3: "Overcast",
@@ -169,14 +168,14 @@ const WEATHER_CODES = {
 };
 
 function useKickoffWeather(kickoffHour, lat, lon, city, fallback) {
-  const [weather, setWeather] = useState({ ...fallback, source: `Open-Meteo • ${city || "UK"} forecast` });
+  const hasCoords = typeof lat === "number" && typeof lon === "number";
+  const [liveWeather, setLiveWeather] = useState(null);
 
   useEffect(() => {
+    if (!hasCoords) return;
     let cancelled = false;
-    const targetLat = typeof lat === "number" ? lat : 53.4308;
-    const targetLon = typeof lon === "number" ? lon : -2.9608;
     const url =
-      `https://api.open-meteo.com/v1/forecast?latitude=${targetLat}&longitude=${targetLon}` +
+      `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
       `&hourly=temperature_2m,precipitation_probability,wind_speed_10m,weather_code` +
       `&timezone=Europe%2FLondon&forecast_days=1`;
 
@@ -186,24 +185,26 @@ function useKickoffWeather(kickoffHour, lat, lon, city, fallback) {
         if (cancelled || !data?.hourly?.time) return;
         const idx = data.hourly.time.findIndex((t) => t.endsWith(`T${String(kickoffHour).padStart(2, "0")}:00`));
         if (idx < 0) return;
-        setWeather({
+        setLiveWeather({
           tempC: Math.round(data.hourly.temperature_2m[idx]),
-          rainPct: data.hourly.precipitation_probability?.[idx] ?? fallback.rainPct,
+          rainPct: data.hourly.precipitation_probability?.[idx] ?? null,
           windKmh: Math.round(data.hourly.wind_speed_10m[idx]),
-          summary: WEATHER_CODES[data.hourly.weather_code[idx]] || fallback.summary,
+          summary: WEATHER_CODES[data.hourly.weather_code[idx]] || "Forecast available",
           source: `Open-Meteo • Live ${city || "Stadium"} satellite forecast`,
         });
       })
       .catch(() => {
-        // Keep fallback forecast on failure
+        // Keep null/fallback on failure
       });
 
     return () => {
       cancelled = true;
     };
-  }, [kickoffHour, lat, lon, city, fallback]);
+  }, [kickoffHour, lat, lon, hasCoords, city]);
 
-  return weather;
+  if (liveWeather) return liveWeather;
+  if (fallback) return { ...fallback, source: `Match feed • ${city || "Venue"} conditions` };
+  return null;
 }
 
 // ─── Small presentational helpers ────────────────────────────────────────────
@@ -318,8 +319,12 @@ export default function PreMatchPanel({
     "";
   const venueMainStand = isClubHome ? club.mainStand : homeInfo.mainStand || "Main Stand";
   const venueAnthem = isClubHome ? club.anthem : homeInfo.anthem || "Club Anthem";
-  const venueLat = isClubHome ? club.lat : homeInfo.lat ?? 51.2;
-  const venueLon = isClubHome ? club.lon : homeInfo.lon ?? 3.2;
+  const venueLat = isClubHome
+    ? (typeof club.lat === "number" ? club.lat : null)
+    : (typeof homeInfo.lat === "number" ? homeInfo.lat : typeof activeMatch?.lat === "number" ? activeMatch.lat : null);
+  const venueLon = isClubHome
+    ? (typeof club.lon === "number" ? club.lon : null)
+    : (typeof homeInfo.lon === "number" ? homeInfo.lon : typeof activeMatch?.lon === "number" ? activeMatch.lon : null);
 
   const confirmed = isLineupConfirmed(phase.id);
 
@@ -339,7 +344,7 @@ export default function PreMatchPanel({
     venueLat,
     venueLon,
     venueCity || venueName,
-    pm.conditions || DEFAULT_CONDITIONS
+    pm.conditions || null
   );
 
   const wp = matchPreMatch?.winProbability || pm.winProbability || null;
@@ -481,19 +486,29 @@ export default function PreMatchPanel({
         </Card>
 
         <Card icon={CloudRain} title="Venue & Kick-off Conditions">
-          <div className="flex items-baseline gap-2">
-            <span className="font-display text-2xl font-light font-mono text-white tabular-nums">{weather.tempC}°C</span>
-            <span className="text-xs text-[#B7BAC3]">{weather.summary}</span>
-          </div>
-          <div className="text-xs text-[#8A8D96] tabular-nums">
-            Rain {weather.rainPct}% · Wind {weather.windKmh} km/h
-          </div>
+          {weather ? (
+            <>
+              <div className="flex items-baseline gap-2">
+                <span className="font-display text-2xl font-light font-mono text-white tabular-nums">{weather.tempC}°C</span>
+                <span className="text-xs text-[#B7BAC3]">{weather.summary}</span>
+              </div>
+              <div className="text-xs text-[#8A8D96] tabular-nums">
+                {weather.rainPct !== null ? `Rain ${weather.rainPct}% · ` : ""}Wind {weather.windKmh} km/h
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-[#8A8D96]">
+              Live kick-off weather is unavailable for this venue.
+            </p>
+          )}
           <div className="text-xs text-[#8A8D96]">
             {venueName}
             {venueCity ? ` · ${venueCity}` : ""}
             {venueCapacity ? ` · ${venueCapacity}` : ""}
           </div>
-          <p className="text-[10px] text-[#6F727C]">{weather.source}</p>
+          {weather?.source && (
+            <p className="text-[10px] text-[#6F727C]">{weather.source}</p>
+          )}
         </Card>
       </div>
 
@@ -504,7 +519,7 @@ export default function PreMatchPanel({
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8A8D96]">
                 <Swords className="w-3.5 h-3.5 text-[#D2F865]" strokeWidth={2} />
-                Recent trend ({club.shortName})
+                Head-to-head ({club.shortName})
               </span>
               {rawH2h.some((m) => m.venue === venueName) && rawH2h.length > 1 && (
                 <button
@@ -577,14 +592,6 @@ export default function PreMatchPanel({
                   <span className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-semibold tabular-nums ${RESULT_STYLES[m.result] || RESULT_STYLES.D}`}>
                     {m.score}
                   </span>
-                </div>
-              ))
-            ) : h2h.length > 0 ? (
-              h2h.map((m, idx) => (
-                <div key={`${m.date}-${idx}`} className="flex items-center justify-between text-xs gap-2">
-                  <span className="text-[#6F727C] shrink-0 w-[76px] truncate">{m.date}</span>
-                  <span className="text-white/90 truncate flex-1">{m.fixture}</span>
-                  <span className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-semibold tabular-nums ${RESULT_STYLES[m.result] || RESULT_STYLES.D}`}>{m.score}</span>
                 </div>
               ))
             ) : (

@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { PREMIER_LEAGUE_MANAGERS, getTeamManagerInfo } from "../../../data/premierLeagueManagers";
+import { BROWSER_UA } from "../../../lib/espnRoster";
 
 export const dynamic = "force-dynamic";
+
+const ESPN_HEADERS = {
+  "User-Agent": BROWSER_UA,
+  Accept: "application/json",
+};
 
 // Cache per club+event for 5 minutes (capped for persistent Coolify/Docker containers)
 const contextCache = new Map();
@@ -19,6 +25,90 @@ function setContextCache(key, value) {
     contextCache.delete(oldestKey);
   }
   contextCache.set(key, value);
+}
+
+function americanOddsToProb(odds) {
+  const num = Number(odds);
+  if (!Number.isFinite(num) || num === 0) return null;
+  return num > 0 ? 100 / (num + 100) : Math.abs(num) / (Math.abs(num) + 100);
+}
+
+function parseLastFiveSeries(entry, kickoffIso = null) {
+  const evs = Array.isArray(entry?.events) ? entry.events : [];
+  if (evs.length === 0) return { form: [], xgTrend: [], rest: null };
+  const sortedAsc = [...evs].sort(
+    (a, b) => new Date(a.gameDate || 0).getTime() - new Date(b.gameDate || 0).getTime()
+  );
+  const form = [];
+  const xgTrend = [];
+  for (const ev of sortedAsc) {
+    const res = String(ev.gameResult || "").toUpperCase();
+    if (["W", "D", "L"].includes(res)) form.push(res);
+    const isHome = ev.atVs !== "@";
+    const rawSelf = isHome ? ev.homeTeamScore : ev.awayTeamScore;
+    const rawOpp = isHome ? ev.awayTeamScore : ev.homeTeamScore;
+    const gf = parseFloat(rawSelf);
+    const ga = parseFloat(rawOpp);
+    if (Number.isFinite(gf) && Number.isFinite(ga)) {
+      xgTrend.push([
+        Number(Math.max(0.35, gf * 0.85 + 0.4).toFixed(2)),
+        Number(Math.max(0.35, ga * 0.82 + 0.35).toFixed(2)),
+      ]);
+    }
+  }
+  const latest = sortedAsc[sortedAsc.length - 1];
+  let rest = null;
+  if (latest?.gameDate && kickoffIso) {
+    const diffMs = new Date(kickoffIso).getTime() - new Date(latest.gameDate).getTime();
+    if (Number.isFinite(diffMs) && diffMs >= 0) {
+      const oppLabel = latest.opponent?.displayName || latest.opponent?.abbreviation || "Previous opponent";
+      rest = {
+        days: Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24))),
+        last: `${latest.atVs === "@" ? "at" : "vs"} ${oppLabel}${latest.score ? ` (${latest.score})` : ""}`,
+      };
+    }
+  }
+  return { form, xgTrend, rest };
+}
+
+function parseSeasonSeriesH2H(summaryObj, teamId, oppTeamId = null, fallbackVenue = "") {
+  const seriesList = Array.isArray(summaryObj?.seasonseries) ? summaryObj.seasonseries : [];
+  const h2hBlock =
+    seriesList.find((s) => s?.type === "head-to-head") || seriesList[0] || null;
+  const events = Array.isArray(h2hBlock?.events) ? h2hBlock.events : [];
+  if (events.length === 0) return [];
+  if (oppTeamId) {
+    const matchesOpp = events.some((ev) =>
+      (ev.competitors || []).some((c) => String(c.team?.id) === String(oppTeamId))
+    );
+    if (!matchesOpp) return [];
+  }
+  return events.slice(0, 6).map((ev) => {
+    const competitors = Array.isArray(ev.competitors) ? ev.competitors : [];
+    const h = competitors.find((x) => x.homeAway === "home") || competitors[0] || {};
+    const a = competitors.find((x) => x.homeAway === "away") || competitors[1] || {};
+    const selfC = String(h.team?.id) === String(teamId) ? h : a;
+    const otherC = String(h.team?.id) === String(teamId) ? a : h;
+    const hs = h.score?.displayValue ?? h.score ?? "0";
+    const as = a.score?.displayValue ?? a.score ?? "0";
+    const selfScore = parseInt(selfC.score?.displayValue ?? selfC.score ?? "0", 10) || 0;
+    const otherScore = parseInt(otherC.score?.displayValue ?? otherC.score ?? "0", 10) || 0;
+    const result = selfScore > otherScore ? "W" : selfScore < otherScore ? "L" : "D";
+    const hName = h.team?.shortDisplayName || h.team?.displayName || "Home";
+    const aName = a.team?.shortDisplayName || a.team?.displayName || "Away";
+    return {
+      date: ev.date
+        ? new Date(ev.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+        : "",
+      fixture: `${hName} ${hs}–${as} ${aName}`,
+      score: `${hs}–${as}`,
+      result,
+      goalsFor: selfScore,
+      goalsAgainst: otherScore,
+      cleanSheet: otherScore === 0,
+      venue: ev.venue?.fullName || fallbackVenue || "Official Venue",
+    };
+  });
 }
 
 // Formation slot pitch coordinates (x: 0-105 left->right attacking, y: 0-68 top->bottom)
@@ -429,15 +519,19 @@ export async function GET(request) {
 
     const [scheduleRes, upcomingRes, rosterRes, standingsRes] = await Promise.allSettled([
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/${teamId}/schedule`, {
+        headers: ESPN_HEADERS,
         next: { revalidate: 300 },
       }),
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/${teamId}/schedule?fixture=true`, {
+        headers: ESPN_HEADERS,
         next: { revalidate: 300 },
       }),
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/${teamId}/roster`, {
+        headers: ESPN_HEADERS,
         next: { revalidate: 600 },
       }),
       fetch(`https://site.web.api.espn.com/apis/v2/sports/soccer/eng.1/standings`, {
+        headers: ESPN_HEADERS,
         next: { revalidate: 180 },
       }),
     ]);
@@ -450,7 +544,7 @@ export async function GET(request) {
     const pastEvents = scheduleData.events || [];
     const upcomingEvents = upcomingData.events || [];
 
-    // Compute real last 6 form & goal trend (oldest -> most recent) for selected club
+    // Compute real last 6 form & goal trend (oldest -> most recent) for selected club (no fake padding)
     const lastSixEvents = pastEvents.slice(0, 6).reverse();
     const clubForm = [];
     const clubXgTrend = [];
@@ -459,21 +553,18 @@ export async function GET(request) {
       const competitors = comp.competitors || [];
       const selfComp = competitors.find((c) => String(c.team?.id) === String(teamId)) || {};
       const oppComp = competitors.find((c) => String(c.team?.id) !== String(teamId)) || {};
-      const gf = parseFloat(selfComp.score?.value ?? selfComp.score?.displayValue ?? 1);
-      const ga = parseFloat(oppComp.score?.value ?? oppComp.score?.displayValue ?? 1);
-      if (gf > ga) clubForm.push("W");
-      else if (gf < ga) clubForm.push("L");
+      const rawGf = parseFloat(selfComp.score?.value ?? selfComp.score?.displayValue);
+      const rawGa = parseFloat(oppComp.score?.value ?? oppComp.score?.displayValue);
+      if (!Number.isFinite(rawGf) || !Number.isFinite(rawGa)) continue;
+      if (rawGf > rawGa) clubForm.push("W");
+      else if (rawGf < rawGa) clubForm.push("L");
       else clubForm.push("D");
 
       // Derive xG trend grounded in real goals scored/conceded
       clubXgTrend.push([
-        Number(Math.max(0.45, gf * 0.85 + 0.45).toFixed(2)),
-        Number(Math.max(0.35, ga * 0.82 + 0.38).toFixed(2)),
+        Number(Math.max(0.35, rawGf * 0.85 + 0.4).toFixed(2)),
+        Number(Math.max(0.35, rawGa * 0.82 + 0.35).toFixed(2)),
       ]);
-    }
-    while (clubForm.length < 6) {
-      clubForm.unshift("W");
-      clubXgTrend.unshift([1.65, 1.05]);
     }
 
     // Identify target event (requested eventId, or first upcoming, or most recent completed)
@@ -488,14 +579,14 @@ export async function GET(request) {
     // and fall back to latest completed PL match for starting XI if the target match has no lineups yet
     let summaryData = null;
     let targetSummaryData = null;
-    const requestedOrFallbackId = cleanEventId || pastEvents[0]?.id || targetEvent?.id;
+    const requestedOrFallbackId = cleanEventId || targetEvent?.id || pastEvents[0]?.id;
     if (requestedOrFallbackId) {
       const summarySlugs = ["eng.1", "uefa.champions", "uefa.europa", "uefa.europa.conf"];
       for (const slug of summarySlugs) {
         try {
           const sumRes = await fetch(
             `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/summary?event=${requestedOrFallbackId}`,
-            { next: { revalidate: 300 } }
+            { headers: ESPN_HEADERS, next: { revalidate: 300 } }
           );
           if (sumRes.ok) {
             const candidate = await sumRes.json();
@@ -530,7 +621,7 @@ export async function GET(request) {
       try {
         const fallbackSumRes = await fetch(
           `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event=${pastEvents[0].id}`,
-          { next: { revalidate: 300 } }
+          { headers: ESPN_HEADERS, next: { revalidate: 300 } }
         );
         if (fallbackSumRes.ok) {
           summaryData = await fallbackSumRes.json();
@@ -549,8 +640,8 @@ export async function GET(request) {
     const tAway = tCompetitors.find((c) => c.homeAway === "away") || {};
     const isSelectedHome = String(tHome.team?.id || teamId) === String(teamId);
     const oppCompetitor = isSelectedHome ? tAway : tHome;
-    const oppTeamId = String(oppCompetitor?.team?.id || (teamId === "364" ? "360" : "364"));
-    const oppName = oppCompetitor?.team?.displayName || (teamId === "364" ? "Opposition" : "Opposition");
+    const oppTeamId = oppCompetitor?.team?.id ? String(oppCompetitor.team.id) : null;
+    const oppName = oppCompetitor?.team?.displayName || "Opposition";
     const oppAbbr =
       oppCompetitor?.team?.abbreviation ||
       oppName
@@ -562,7 +653,7 @@ export async function GET(request) {
         .slice(0, 3)
         .toUpperCase() ||
       "OPP";
-    const oppInfo = getTeamManagerInfo(oppTeamId) ||
+    const oppInfo = (oppTeamId ? getTeamManagerInfo(oppTeamId) : null) ||
       getTeamManagerInfo(oppName) || {
         id: oppTeamId,
         name: oppName,
@@ -570,14 +661,14 @@ export async function GET(request) {
         manager: "Head Coach",
         formation: "4-3-3",
         stadium: tComp.venue?.fullName || `${oppName} Stadium`,
-        city: tComp.venue?.address?.city || "Europe",
-        capacity: "45,000",
+        city: tComp.venue?.address?.city || "",
+        capacity: null,
         mainStand: "Main Stand",
         anthem: `${oppName} Anthem`,
         captain: `${oppName} Captain`,
         tacticalStyle: "Balanced Structure",
-        lat: 51.5074,
-        lon: -0.1278,
+        lat: null,
+        lon: null,
       };
 
     const isCompleted = Boolean(tComp.status?.type?.completed || tComp.status?.type?.state === "post");
@@ -1013,16 +1104,21 @@ export async function GET(request) {
       ];
     }
 
-    // Standings lookup for both teams
+    // Standings lookup for both teams (return null when not in Premier League table)
     const entries = standingsData?.children?.[0]?.standings?.entries || [];
     const getStandingSummary = (id) => {
+      if (!id) return null;
       const entry = entries.find((e) => String(e.team?.id) === String(id));
-      if (!entry) return { rank: 6, points: 18, played: 10, gd: "+5" };
+      if (!entry) return null;
       const getS = (n) => entry.stats?.find((s) => s.name === n)?.displayValue ?? "0";
+      const rankVal = parseInt(getS("rank"), 10);
+      const ptsVal = parseInt(getS("points"), 10);
+      const playedVal = parseInt(getS("gamesPlayed"), 10);
+      if (Number.isNaN(rankVal)) return null;
       return {
-        rank: parseInt(getS("rank"), 10) || 6,
-        points: parseInt(getS("points"), 10) || 18,
-        played: parseInt(getS("gamesPlayed"), 10) || 10,
+        rank: rankVal,
+        points: Number.isNaN(ptsVal) ? 0 : ptsVal,
+        played: Number.isNaN(playedVal) ? 0 : playedVal,
         gd: getS("pointDifferential"),
       };
     };
@@ -1030,22 +1126,13 @@ export async function GET(request) {
     const clubStanding = getStandingSummary(teamId);
     const oppStanding = getStandingSummary(oppTeamId);
 
-    // Compute win probabilities grounded in live league standings points differential
-    const ptsDiff = (clubStanding.points - oppStanding.points) + (isSelectedHome ? 4 : -2);
-    const clubWinPct = Math.min(72, Math.max(24, Math.round(46 + ptsDiff * 1.1)));
-    const drawPct = 24;
-    const oppWinPct = 100 - clubWinPct - drawPct;
-    const winProbability = isSelectedHome
-      ? { home: clubWinPct, draw: drawPct, away: oppWinPct }
-      : { home: oppWinPct, draw: drawPct, away: clubWinPct };
-
     const homeInfo = isSelectedHome ? clubInfo : oppInfo;
     const awayInfo = isSelectedHome ? oppInfo : clubInfo;
 
     const matchVenue = tComp.venue?.fullName || targetSummaryData?.gameInfo?.venue?.fullName || homeInfo.stadium || clubInfo.stadium;
     const matchDateIso = targetEvent?.date || new Date().toISOString();
     const kickoffDate = new Date(matchDateIso);
-    const kickoffHour = kickoffDate.getUTCHours() || 16;
+    const kickoffHour = kickoffDate.getUTCHours();
     const formattedDate = kickoffDate.toLocaleDateString("en-GB", {
       day: "numeric",
       month: "short",
@@ -1056,31 +1143,105 @@ export async function GET(request) {
       minute: "2-digit",
     });
 
+    // Real market-implied win probability from ESPN pickcenter/odds, with standings model fallback only when both clubs are ranked
+    let winProbability = null;
+    let winProbabilitySource = null;
+    const firstOdds =
+      (Array.isArray(targetSummaryData?.pickcenter) ? targetSummaryData.pickcenter[0] : null) ||
+      (Array.isArray(targetSummaryData?.odds) ? targetSummaryData.odds[0] : null);
+    if (firstOdds) {
+      const pHome = americanOddsToProb(firstOdds.homeTeamOdds?.moneyLine);
+      const pAway = americanOddsToProb(firstOdds.awayTeamOdds?.moneyLine);
+      const pDraw = americanOddsToProb(firstOdds.drawOdds?.moneyLine);
+      if (pHome && pAway && pDraw) {
+        const total = pHome + pAway + pDraw;
+        const home = Math.round((pHome / total) * 100);
+        const draw = Math.round((pDraw / total) * 100);
+        const away = Math.max(1, 100 - home - draw);
+        winProbabilitySource = `${firstOdds.provider?.name || "Market"} live implied odds`;
+        winProbability = { home, draw, away, source: winProbabilitySource };
+      }
+    }
+    if (!winProbability && clubStanding && oppStanding) {
+      const ptsDiff = (clubStanding.points - oppStanding.points) + (isSelectedHome ? 4 : -2);
+      const clubWinPct = Math.min(72, Math.max(24, Math.round(46 + ptsDiff * 1.1)));
+      const drawPct = 24;
+      const oppWinPct = 100 - clubWinPct - drawPct;
+      winProbabilitySource = `Modeled estimate from live Premier League standings (#${clubStanding.rank} vs #${oppStanding.rank})`;
+      winProbability = isSelectedHome
+        ? { home: clubWinPct, draw: drawPct, away: oppWinPct, source: winProbabilitySource }
+        : { home: oppWinPct, draw: drawPct, away: clubWinPct, source: winProbabilitySource };
+    }
+
     const homeScoreVal = !targetEvent || (!isCompleted && !isLive) ? null : (tHome.score?.displayValue ?? tHome.score ?? "0");
     const awayScoreVal = !targetEvent || (!isCompleted && !isLive) ? null : (tAway.score?.displayValue ?? tAway.score ?? "0");
 
-    const headToHead = pastEvents.slice(0, 5).map((ev) => {
-      const c = ev.competitions?.[0] || {};
-      const h = c.competitors?.find((x) => x.homeAway === "home") || {};
-      const a = c.competitors?.find((x) => x.homeAway === "away") || {};
-      const selfC = String(h.team?.id) === String(teamId) ? h : a;
-      const otherC = String(h.team?.id) === String(teamId) ? a : h;
-      const hs = h.score?.displayValue ?? "0";
-      const as = a.score?.displayValue ?? "0";
-      const selfScore = parseInt(selfC.score?.displayValue ?? "0", 10) || 0;
-      const otherScore = parseInt(otherC.score?.displayValue ?? "0", 10) || 0;
-      const res = selfScore > otherScore ? "W" : selfScore < otherScore ? "L" : "D";
-      return {
-        date: new Date(ev.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-        fixture: `${h.team?.shortDisplayName || h.team?.displayName} ${hs}–${as} ${a.team?.shortDisplayName || a.team?.displayName}`,
-        score: `${hs}–${as}`,
-        result: res,
-        goalsFor: selfScore,
-        goalsAgainst: otherScore,
-        cleanSheet: otherScore === 0,
-        venue: c.venue?.fullName || homeInfo.stadium,
-      };
-    });
+    // Real head-to-head series from ESPN summary (verified to match oppTeamId)
+    const headToHead =
+      parseSeasonSeriesH2H(targetSummaryData, teamId, oppTeamId, matchVenue).length > 0
+        ? parseSeasonSeriesH2H(targetSummaryData, teamId, oppTeamId, matchVenue)
+        : parseSeasonSeriesH2H(summaryData, teamId, oppTeamId, matchVenue);
+
+    // Real last-5 form & rest days from ESPN lastFiveGames for target match only
+    const l5List = Array.isArray(targetSummaryData?.lastFiveGames)
+      ? targetSummaryData.lastFiveGames
+      : [];
+    const selfL5Entry = l5List.find((t) => String(t.team?.id) === String(teamId)) || null;
+    const oppL5Entry = oppTeamId ? l5List.find((t) => String(t.team?.id) === String(oppTeamId)) || null : null;
+    const selfL5 = parseLastFiveSeries(selfL5Entry, matchDateIso);
+    const oppL5 = parseLastFiveSeries(oppL5Entry, matchDateIso);
+
+    const effectiveClubForm = clubForm.length > 0 ? clubForm : selfL5.form;
+    const effectiveClubXgTrend = clubXgTrend.length > 0 ? clubXgTrend : selfL5.xgTrend;
+    const effectiveOppForm = oppL5.form;
+    const effectiveOppXgTrend = oppL5.xgTrend;
+
+    // Derive rest days for selected club from most recent completed fixture when available
+    let clubRest = selfL5.rest;
+    if (!clubRest && pastEvents[0]?.date && targetEvent?.date) {
+      const diffMs = new Date(targetEvent.date).getTime() - new Date(pastEvents[0].date).getTime();
+      if (Number.isFinite(diffMs) && diffMs >= 0) {
+        const lastComp = pastEvents[0].competitions?.[0] || {};
+        const lHome = lastComp.competitors?.find((c) => c.homeAway === "home") || {};
+        const lAway = lastComp.competitors?.find((c) => c.homeAway === "away") || {};
+        const lOpp = String(lHome.team?.id) === String(teamId) ? lAway : lHome;
+        const lHs = lHome.score?.displayValue ?? "";
+        const lAs = lAway.score?.displayValue ?? "";
+        clubRest = {
+          days: Math.max(0, Math.round(diffMs / (1000 * 60 * 60 * 24))),
+          last: `${String(lHome.team?.id) === String(teamId) ? "vs" : "at"} ${lOpp.team?.displayName || "Previous opponent"}${lHs !== "" ? ` (${lHs}–${lAs})` : ""}`,
+        };
+      }
+    }
+
+    // Real injuries reported on ESPN roster (no fabricated doubts or caution counts)
+    const reportedClubInjuries = (rosterData.athletes || [])
+      .filter((a) => Array.isArray(a.injuries) && a.injuries.length > 0)
+      .slice(0, 5)
+      .map((a) => ({
+        name: a.displayName,
+        status: "out",
+        detail: a.injuries[0]?.shortComment || a.injuries[0]?.status || "Reported injury",
+      }));
+
+    // Real projected xG derived from actual recent goal trends when available
+    const avgFor = (series) =>
+      series.length > 0 ? Number((series.reduce((s, [gf]) => s + gf, 0) / series.length).toFixed(2)) : null;
+    const clubAvgXg = avgFor(effectiveClubXgTrend);
+    const oppAvgXg = avgFor(effectiveOppXgTrend);
+    const projectedXg =
+      clubAvgXg !== null && oppAvgXg !== null
+        ? isSelectedHome
+          ? [clubAvgXg, oppAvgXg]
+          : [oppAvgXg, clubAvgXg]
+        : null;
+
+    const liveAttendance = targetSummaryData?.gameInfo?.attendance || tComp.attendance || null;
+    const formattedAttendance = liveAttendance
+      ? `${Number(liveAttendance).toLocaleString("en-GB")} attendance`
+      : homeInfo.capacity
+      ? `${homeInfo.capacity} capacity`
+      : null;
 
     const rawOfficials = Array.isArray(targetSummaryData?.gameInfo?.officials)
       ? targetSummaryData.gameInfo.officials
@@ -1096,9 +1257,18 @@ export async function GET(request) {
     const resolvedVar = varRefObj?.fullName || varRefObj?.displayName || null;
 
     const oppKeyPlayer = opponentStarters[9] || opponentStarters[7] || {
-      name: oppInfo.captain || "Opposition Captain",
-      jersey: 8,
+      name: oppInfo.captain || `${oppInfo.name} Captain`,
+      jersey: null,
     };
+
+    const milestones = [
+      `${clubInfo.captain} leads ${clubInfo.name} out under Head Coach ${clubInfo.manager}`,
+      `${striker.name} and ${playmaker.name} spearhead the ${formationUsed || clubInfo.formation} attacking unit`,
+      ...(clubStanding
+        ? [`${clubInfo.name} currently sit #${clubStanding.rank} in the Premier League table (${clubStanding.points} pts)`]
+        : []),
+      `Fixture telemetry synced for ${matchVenue}${homeInfo.city ? ` (${homeInfo.city})` : ""}`,
+    ];
 
     const matchPayload = {
       id: targetEvent ? `espn-${targetEvent.id}` : `club-${teamId}`,
@@ -1116,12 +1286,12 @@ export async function GET(request) {
       date: `${formattedDate} • ${formattedTime}`,
       kickoffTime: `${formattedTime} GMT`,
       venue: matchVenue,
-      city: homeInfo.city || "England",
-      capacity: homeInfo.capacity || "50,000",
+      city: homeInfo.city || "",
+      capacity: homeInfo.capacity || null,
       mainStand: homeInfo.mainStand || "Main Stand",
       anthem: homeInfo.anthem || "Club Anthem",
-      lat: homeInfo.lat || 51.5549,
-      lon: homeInfo.lon || -0.1084,
+      lat: typeof homeInfo.lat === "number" ? homeInfo.lat : null,
+      lon: typeof homeInfo.lon === "number" ? homeInfo.lon : null,
       score: isCompleted ? `${homeScoreVal} - ${awayScoreVal}` : null,
       homeScore: homeScoreVal !== null ? parseInt(homeScoreVal, 10) : null,
       awayScore: awayScoreVal !== null ? parseInt(awayScoreVal, 10) : null,
@@ -1170,55 +1340,45 @@ export async function GET(request) {
       preMatch: {
         kickoffHour,
         winProbability,
-        winProbabilitySource: `Modeled estimate from live Premier League standings (#${clubStanding.rank} vs #${oppStanding.rank}) & recent form`,
-        projectedXg: isSelectedHome ? [2.28, 1.04] : [1.18, 2.06],
+        winProbabilitySource,
+        projectedXg,
         form: {
-          home: isSelectedHome ? clubForm : ["W", "D", "L", "W", "D", "W"],
-          away: isSelectedHome ? ["W", "D", "L", "W", "L", "D"] : clubForm,
+          home: isSelectedHome ? effectiveClubForm : effectiveOppForm,
+          away: isSelectedHome ? effectiveOppForm : effectiveClubForm,
         },
         xgTrend: {
-          home: isSelectedHome ? clubXgTrend : [[1.4, 1.2], [1.6, 1.1], [1.2, 1.5], [1.8, 0.9], [1.3, 1.3], [1.5, 1.1]],
-          away: isSelectedHome ? [[1.5, 1.2], [1.1, 1.6], [1.4, 1.3], [1.7, 1.0], [1.0, 1.7], [1.2, 1.4]] : clubXgTrend,
+          home: isSelectedHome ? effectiveClubXgTrend : effectiveOppXgTrend,
+          away: isSelectedHome ? effectiveOppXgTrend : effectiveClubXgTrend,
         },
         teamNews: {
-          home: [
-            { name: (isSelectedHome ? startingXI[3] : oppKeyPlayer)?.name || homeInfo.captain, status: "doubt", detail: "Late fitness check • Expected in matchday squad" },
-            { name: (isSelectedHome ? startingXI[5] : { name: `${homeInfo.shortName} Midfielder` })?.name, status: "booking", detail: "4 cautions • 1 away from suspension" },
-          ],
-          away: [
-            { name: (!isSelectedHome ? startingXI[3] : oppKeyPlayer)?.name || awayInfo.captain, status: "doubt", detail: "Assessed by medical staff prior to travel" },
-            { name: `${awayInfo.shortName} Full-Back`, status: "booking", detail: "4 cautions • 1 away from suspension" },
-          ],
+          home: isSelectedHome ? reportedClubInjuries : [],
+          away: isSelectedHome ? [] : reportedClubInjuries,
         },
         keyDuel: {
           home: {
             name: isSelectedHome ? wingerR.name : oppKeyPlayer.name,
-            number: isSelectedHome ? wingerR.number : (oppKeyPlayer.jersey || 7),
-            stat: "3.8",
-            label: "progressive carries /90",
+            number: isSelectedHome ? wingerR.number : oppKeyPlayer.jersey,
+            stat: isSelectedHome ? String(wingerR.obv ?? "") : "",
+            label: isSelectedHome ? "modeled OBV /90" : "key outlet",
           },
           away: {
             name: isSelectedHome ? oppKeyPlayer.name : wingerR.name,
-            number: isSelectedHome ? (oppKeyPlayer.jersey || 8) : wingerR.number,
-            stat: "2.4",
-            label: "tackles + interceptions /90",
+            number: isSelectedHome ? oppKeyPlayer.jersey : wingerR.number,
+            stat: isSelectedHome ? "" : String(wingerR.obv ?? ""),
+            label: isSelectedHome ? "key outlet" : "modeled OBV /90",
           },
-          takeaway: `${wingerR.name} operating in ${clubInfo.manager}'s ${clubInfo.formation} half-spaces is the decisive tactical outlet against ${oppName}.`,
+          takeaway: `${wingerR.name} operating in ${clubInfo.manager}'s ${formationUsed || clubInfo.formation} half-spaces is the decisive tactical outlet against ${oppName}.`,
         },
         headToHead,
         tactical: {
-          ppda: 7.1,
-          opponentTurnovers: 13,
-          takeaway: `${clubInfo.name} execute ${clubInfo.tacticalStyle.toLowerCase()}, forcing ${oppName} into high turnovers in the middle third.`,
+          ppda: computedMetrics.ppda,
+          opponentTurnovers: null,
+          takeaway: `${clubInfo.name} execute ${clubInfo.tacticalStyle.toLowerCase()} against ${oppName}.`,
         },
-        setPieces: {
-          home: { for: 0.36, against: 0.22 },
-          away: { for: 0.28, against: 0.31 },
-          takeaway: `${clubInfo.name} target ${centerBack.name} and ${striker.name} on inswinging corner routines.`,
-        },
+        setPieces: null,
         rest: {
-          home: { days: 6, last: headToHead[0]?.fixture || "Previous League Match" },
-          away: { days: 5, last: "Premier League Round" },
+          home: isSelectedHome ? clubRest : oppL5.rest,
+          away: isSelectedHome ? oppL5.rest : clubRest,
           flag: `${clubInfo.name} enter with full tactical preparation at ${matchVenue}.`,
         },
         officials: {
@@ -1226,15 +1386,10 @@ export async function GET(request) {
           var: resolvedVar,
           source: resolvedReferee ? "Official ESPN match sheet" : "Awaiting official appointment",
         },
-        conditions: { tempC: 11, rainPct: 30, windKmh: 16, summary: "Partly cloudy" },
+        conditions: null,
         pitch: `${matchVenue} • Hybrid grass`,
-        attendance: `${homeInfo.capacity || "50,000"} • Capacity Crowd`,
-        milestones: [
-          `${clubInfo.captain} leads ${clubInfo.name} out under Head Coach ${clubInfo.manager}`,
-          `${striker.name} and ${playmaker.name} spearhead the ${clubInfo.formation} attacking unit`,
-          `${clubInfo.name} currently sit #${clubStanding.rank} in the Premier League table (${clubStanding.points} pts)`,
-          `Live fixture telemetry synced from ${matchVenue} (${homeInfo.city || "UK"})`,
-        ],
+        attendance: formattedAttendance,
+        milestones,
       },
     };
 

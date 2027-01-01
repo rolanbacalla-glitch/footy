@@ -459,9 +459,11 @@ function parseSummaryPreMatch(summaryData, homeTeamId, awayTeamId, kickoffIso) {
   const homeL5 = parseL5(findTeamL5(homeTeamId, 0));
   const awayL5 = parseL5(findTeamL5(awayTeamId, 1));
 
-  // Real market-implied win probability from ESPN odds
+  // Real market-implied win probability from ESPN pickcenter or odds
   let winProbability = null;
-  const firstOdds = Array.isArray(summaryData.odds) ? summaryData.odds[0] : null;
+  const firstOdds =
+    (Array.isArray(summaryData.pickcenter) ? summaryData.pickcenter[0] : null) ||
+    (Array.isArray(summaryData.odds) ? summaryData.odds[0] : null);
   if (firstOdds) {
     const pHome = americanOddsToProb(firstOdds.homeTeamOdds?.moneyLine);
     const pAway = americanOddsToProb(firstOdds.awayTeamOdds?.moneyLine);
@@ -571,7 +573,7 @@ export async function GET(request) {
           state: comp?.status?.type?.state || "pre",
           venue: comp?.venue?.fullName || clubInfo.stadium,
           competition: nextEvt.league?.name || "English Premier League",
-          broadcast: comp?.broadcasts?.[0]?.media?.shortName || (isHome ? "Sky Sports" : "TNT Sports"),
+          broadcast: comp?.broadcasts?.[0]?.media?.shortName || null,
           isHome,
           opponent: oppComp?.team?.displayName || "Opponent",
           opponentId: nextOpponentId,
@@ -686,8 +688,7 @@ export async function GET(request) {
           competitionCode: compDef.code,
           competitionSlug: compDef.slug,
           isEuropean: compDef.isEuropean,
-          broadcast:
-            broadcasts[0] || (compDef.isEuropean ? "TNT Sports" : "Sky Sports"),
+          broadcast: broadcasts[0] || null,
           attendance: comp?.attendance || null,
           homeTeamId,
           awayTeamId,

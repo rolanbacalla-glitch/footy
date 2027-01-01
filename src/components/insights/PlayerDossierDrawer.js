@@ -9,6 +9,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { computeTransparentRating } from "../../lib/tacticalInsights";
+import { getCurrentSeasonLabel } from "../../lib/season";
 
 // Tactical profiles and per-90 benchmark datasets for Liverpool FC squad
 export const PLAYER_PROFILES = {
@@ -463,7 +464,7 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
         <div>
           <div className="flex items-center justify-between pb-4 border-b border-white/[0.07]">
             <span className="text-xs font-medium text-[#8A8D96]">
-              Player Dossier · 2026/27 Season
+              Player Dossier · {liveData?.seasonLabel || getCurrentSeasonLabel()} Season
             </span>
             <button
               type="button"
@@ -640,7 +641,7 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
                 <div className="mt-5 pt-4 border-t border-white/[0.07]">
                   <div className="flex items-center justify-between mb-2.5">
                     <span className="text-xs font-medium text-white">
-                      {liveData.seasonLabel || "2026/27"} Season Output
+                      {liveData.seasonLabel || getCurrentSeasonLabel()} Season Output
                     </span>
                     <span className="text-[11px] font-mono text-[#D2F865] tabular-nums">
                       {isGk

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import ClubBadge from "./ClubBadge";
+import { getSeasonLabelForDate } from "../../lib/season";
 
 export const HISTORIC_MATCHES = [
   {
@@ -226,7 +227,7 @@ export default function TimeMachineView({
     const p4 = xi[5] || { name: `${clubShort} Pivot`, pos: "Central Mid" };
     const p5 = xi[0] || { name: `${clubShort} Keeper`, pos: "Goalkeeper" };
 
-    // Always surface the most recently played 2026/27 matches first (PL + European)
+    // Always surface the most recently played matches first (PL + European)
     const sortedRecent = [...(recentMatches || [])]
       .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
       .slice(0, 6);
@@ -260,7 +261,7 @@ export default function TimeMachineView({
           timeZone: "Europe/London",
         }),
         venue: rm.venue || selectedClub?.stadium || "Premier League Stadium",
-        summary: `Official 2026/27 ${compLabel} fixture at ${
+        summary: `Official ${getSeasonLabelForDate(rm.date)} ${compLabel} fixture at ${
           rm.venue || selectedClub?.stadium
         }. ${clubName} deployed ${selectedClub?.manager}'s ${
           selectedClub?.formation

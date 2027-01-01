@@ -1,5 +1,6 @@
 import { Plus_Jakarta_Sans, DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
+import PwaProvider from "../components/insights/PwaProvider";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-display",
@@ -122,6 +123,7 @@ export default function RootLayout({ children }) {
           }}
         />
         {children}
+        <PwaProvider />
       </body>
     </html>
   );

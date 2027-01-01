@@ -5,6 +5,7 @@ import { RefreshCw, Search, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
 import { SlidingSegmentedTabs } from "./SlidingSegmentedTabs";
 import ClubBadge from "./ClubBadge";
+import { getCurrentSeasonLabel } from "../../lib/season";
 
 function SortHeader({ label, sortKey, activeKey, direction, onSort, className = "" }) {
   const isActive = activeKey === sortKey;
@@ -37,6 +38,7 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
   const [standings, setStandings] = useState([]);
   const [livePlMatches, setLivePlMatches] = useState([]);
   const [source, setSource] = useState("Live Premier League Feed");
+  const [seasonLabel, setSeasonLabel] = useState(() => getCurrentSeasonLabel());
   const [lastUpdated, setLastUpdated] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [zoneFilter, setZoneFilter] = useState("all"); // "all" | "europe" | "relegation"
@@ -61,6 +63,7 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
         if (data && data.standings) {
           setStandings(data.standings);
           setSource(data.source || "Live Standings Feed");
+          if (data.seasonLabel) setSeasonLabel(data.seasonLabel);
           setLastUpdated(data.lastUpdated);
         }
       })
@@ -217,7 +220,7 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
         <div>
           <div className="flex items-baseline gap-3 flex-wrap">
             <h2 className="font-display text-lg font-semibold text-white tracking-tight">
-              2026/27 Premier League Table
+              {seasonLabel} Premier League Table
             </h2>
             {livePlMatches.length > 0 && (
               <span className="inline-flex items-center gap-1.5 text-[#FF6B76] font-mono text-[11px] font-semibold tabular-nums">

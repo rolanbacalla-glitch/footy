@@ -4,6 +4,8 @@
  * real match/player/roster inputs or explicitly labeled modeled formulas.
  */
 
+import { getCurrentSeasonLabel } from "./season";
+
 function normalizeText(value) {
   return String(value || "")
     .normalize("NFD")
@@ -187,7 +189,7 @@ export function computeTransparentRating(player, liveData) {
       score: Math.max(4.5, Math.min(9.5, Number(raw.toFixed(1)))),
       base,
       mode: "live",
-      sourceLabel: `Derived from live ${liveData.seasonLabel || "2026/27"} ESPN match stats`,
+      sourceLabel: `Derived from live ${liveData.seasonLabel || getCurrentSeasonLabel()} ESPN match stats`,
       factors,
     };
   }

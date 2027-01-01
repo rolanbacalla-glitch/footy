@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PREMIER_LEAGUE_MANAGERS } from "../../../data/premierLeagueManagers";
 import { extractPreferredDarkLogo } from "../../../lib/clubCrest";
+import { BROWSER_UA } from "../../../lib/espnRoster";
 
 // In-memory per-club cache (10 minutes TTL, capped for persistent Coolify containers)
 const scheduleCache = new Map();
@@ -22,7 +23,7 @@ const COMPETITIONS = [
 ];
 
 const FETCH_HEADERS = {
-  "User-Agent": "Mozilla/5.0 (compatible; FootballInsights/1.0)",
+  "User-Agent": BROWSER_UA,
   Accept: "application/json",
 };
 
@@ -38,8 +39,9 @@ function setScheduleCache(key, value) {
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
-  const teamId = searchParams.get("teamId") || "364"; // Default Liverpool (364)
-  const clubInfo = PREMIER_LEAGUE_MANAGERS[teamId] || { name: "Liverpool", shortName: "LIV" };
+  const rawTeamId = (searchParams.get("teamId") || "364").trim();
+  const teamId = PREMIER_LEAGUE_MANAGERS[rawTeamId] ? rawTeamId : "364";
+  const clubInfo = PREMIER_LEAGUE_MANAGERS[teamId];
 
   const now = Date.now();
   const cached = scheduleCache.get(teamId);
@@ -136,9 +138,7 @@ export async function GET(request) {
           isLive,
           displayClock,
           isUpcoming: isUpcoming && !isLive && !isPost,
-          broadcast:
-            broadcasts[0] ||
-            (compDef.isEuropean ? "TNT Sports" : isSelectedClubHome ? "Sky Sports" : "TNT Sports"),
+          broadcast: broadcasts[0] || null,
         };
       });
     };

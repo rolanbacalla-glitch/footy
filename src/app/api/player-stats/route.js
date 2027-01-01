@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import { fetchWithFallback } from "../../../lib/apiFallback";
 import { resolveAthleteIdFromRoster } from "../../../lib/espnRoster";
 import { PREMIER_LEAGUE_MANAGERS } from "../../../data/premierLeagueManagers";
+import {
+  detectLatestSeasonToken,
+  formatSeasonLabel,
+  getCurrentSeasonLabel,
+  stripSeasonPrefix,
+} from "../../../lib/season";
 
 const ESPN_ATHLETE_IDS = {
   // Liverpool
@@ -160,12 +166,12 @@ export async function GET(request) {
 
     const competitions = [];
 
-    const has2026Splits = splits.some((s) => (s.displayName || "").includes("2026-27"));
+    const latestSeasonToken = detectLatestSeasonToken(splits);
 
     for (const split of splits) {
       const compName = split.displayName || "";
-      const isCurrentSeason = has2026Splits
-        ? compName.includes("2026-27")
+      const isCurrentSeason = latestSeasonToken
+        ? compName.includes(latestSeasonToken)
         : compName.includes("Premier League") || compName.includes("Champions League");
       if (!isCurrentSeason) continue;
 
@@ -204,7 +210,7 @@ export async function GET(request) {
       totalGoalsConceded += goalsConceded;
 
       competitions.push({
-        competition: compName.replace(/^2026-27\s+/, ""),
+        competition: stripSeasonPrefix(compName),
         starts,
         goals,
         assists,
@@ -239,7 +245,9 @@ export async function GET(request) {
       resolvedVia,
       lastUpdated: new Date().toISOString(),
       athleteId,
-      seasonLabel: has2026Splits ? "2026/27" : "Current",
+      seasonLabel: latestSeasonToken
+        ? formatSeasonLabel(latestSeasonToken)
+        : getCurrentSeasonLabel(),
       seasonStarts: totalStarts,
       seasonMinutes: estimatedMinutes,
       seasonGoals: totalGoals,

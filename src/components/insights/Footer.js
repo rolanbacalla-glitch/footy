@@ -112,7 +112,10 @@ export default function Footer() {
                       <strong className="text-white">Session cookie (essential):</strong> An HTTP-only cookie set when you sign in to keep your account session active securely. It is cleared when you sign out.
                     </li>
                     <li>
-                      <strong className="text-white">Local storage (preferences):</strong> Remembers your last opened section and selected club so the app loads where you left off.
+                      <strong className="text-white">Local storage (preferences &amp; alerts):</strong> Remembers your last opened section, selected club, and any browser-local tactical watch alerts you configure on this device.
+                    </li>
+                    <li>
+                      <strong className="text-white">Offline cache (service worker):</strong> Caches core app files and recent public sports feeds locally so pages load faster and remain readable offline. Sign-in and account endpoints are never cached.
                     </li>
                   </ul>
                   <p className="text-xs text-[#8A8D96]">
