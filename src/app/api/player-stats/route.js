@@ -8,6 +8,7 @@ import {
   getCurrentSeasonLabel,
   stripSeasonPrefix,
 } from "../../../lib/season";
+import { getFplPlayerMetrics } from "../../../lib/fplData";
 
 const ESPN_ATHLETE_IDS = {
   // Liverpool
@@ -107,7 +108,54 @@ export async function GET(request) {
     }
   }
 
+  const fplPromise = playerName
+    ? getFplPlayerMetrics(teamId, playerName).catch(() => null)
+    : Promise.resolve(null);
+
   if (!athleteId) {
+    const fplData = await fplPromise;
+    if (fplData) {
+      return NextResponse.json(
+        {
+          source: "Fantasy Premier League API (Fallback)",
+          isLive: true,
+          resolvedVia: "fpl",
+          lastUpdated: new Date().toISOString(),
+          seasonLabel: getCurrentSeasonLabel(),
+          seasonStarts: fplData.plStarts,
+          seasonMinutes: fplData.plMinutes,
+          seasonGoals: fplData.plGoals,
+          seasonAssists: fplData.plAssists,
+          seasonYellows: fplData.plYellows,
+          seasonReds: fplData.plReds,
+          seasonSaves: fplData.plSaves,
+          cleanSheets: fplData.plCleanSheets,
+          goalsConceded: fplData.plGoalsConceded,
+          goalsPerStart:
+            fplData.plStarts > 0 ? Number((fplData.plGoals / fplData.plStarts).toFixed(2)) : null,
+          gaPerStart:
+            fplData.plStarts > 0
+              ? Number(((fplData.plGoals + fplData.plAssists) / fplData.plStarts).toFixed(2))
+              : null,
+          fpl: fplData,
+          competitions: [
+            {
+              competition: "English Premier League (FPL)",
+              starts: fplData.plStarts,
+              goals: fplData.plGoals,
+              assists: fplData.plAssists,
+              yellows: fplData.plYellows,
+              reds: fplData.plReds,
+              saves: fplData.plSaves,
+              cleanSheets: fplData.plCleanSheets,
+              goalsConceded: fplData.plGoalsConceded,
+            },
+          ],
+        },
+        { status: 200 }
+      );
+    }
+
     return NextResponse.json(
       {
         source: "Unmapped Athlete",
@@ -122,9 +170,11 @@ export async function GET(request) {
   const cached = cache.get(athleteId);
   const now = Date.now();
   if (cached && now - cached.timestamp < CACHE_TTL_MS) {
+    const fplData = await fplPromise;
     return NextResponse.json({
       ...cached.data,
       resolvedVia: cached.data.resolvedVia || resolvedVia,
+      ...(fplData ? { fpl: fplData } : {}),
     });
   }
 
@@ -270,13 +320,57 @@ export async function GET(request) {
     };
 
     setBoundedCache(athleteId, { data: liveStats, timestamp: now });
-    return NextResponse.json(liveStats, {
-      headers: {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+    const fplData = await fplPromise;
+    return NextResponse.json(
+      {
+        ...liveStats,
+        ...(fplData ? { fpl: fplData } : {}),
       },
-    });
+      {
+        headers: {
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+        },
+      }
+    );
   } catch (err) {
     console.error(`Fallback Chain Exhausted for Athlete ${athleteId}:`, err);
+    const fplData = await fplPromise;
+    if (fplData) {
+      return NextResponse.json(
+        {
+          source: "Fantasy Premier League API (Fallback)",
+          isLive: true,
+          resolvedVia: "fpl",
+          lastUpdated: new Date().toISOString(),
+          athleteId,
+          seasonLabel: getCurrentSeasonLabel(),
+          seasonStarts: fplData.plStarts,
+          seasonMinutes: fplData.plMinutes,
+          seasonGoals: fplData.plGoals,
+          seasonAssists: fplData.plAssists,
+          seasonYellows: fplData.plYellows,
+          seasonReds: fplData.plReds,
+          seasonSaves: fplData.plSaves,
+          cleanSheets: fplData.plCleanSheets,
+          goalsConceded: fplData.plGoalsConceded,
+          fpl: fplData,
+          competitions: [
+            {
+              competition: "English Premier League (FPL)",
+              starts: fplData.plStarts,
+              goals: fplData.plGoals,
+              assists: fplData.plAssists,
+              yellows: fplData.plYellows,
+              reds: fplData.plReds,
+              saves: fplData.plSaves,
+              cleanSheets: fplData.plCleanSheets,
+              goalsConceded: fplData.plGoalsConceded,
+            },
+          ],
+        },
+        { status: 200 }
+      );
+    }
     return NextResponse.json(
       {
         source: "Fallback Chain Exhausted",

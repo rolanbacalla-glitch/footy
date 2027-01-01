@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { PREMIER_LEAGUE_MANAGERS, getTeamManagerInfo } from "../../../data/premierLeagueManagers";
 import { BROWSER_UA } from "../../../lib/espnRoster";
+import { getFplClubInjuries } from "../../../lib/fplData";
 
 export const dynamic = "force-dynamic";
 
@@ -1214,15 +1215,23 @@ export async function GET(request) {
       }
     }
 
-    // Real injuries reported on ESPN roster (no fabricated doubts or caution counts)
-    const reportedClubInjuries = (rosterData.athletes || [])
+    // Real injuries/doubts/suspensions from Fantasy Premier League API (both clubs), falling back to ESPN roster reports
+    const [clubFplInjuries, oppFplInjuries] = await Promise.all([
+      getFplClubInjuries(teamId, 6).catch(() => []),
+      oppTeamId ? getFplClubInjuries(oppTeamId, 6).catch(() => []) : Promise.resolve([]),
+    ]);
+    const espnClubInjuries = (rosterData.athletes || [])
       .filter((a) => Array.isArray(a.injuries) && a.injuries.length > 0)
       .slice(0, 5)
       .map((a) => ({
         name: a.displayName,
         status: "out",
+        chanceOfPlaying: null,
         detail: a.injuries[0]?.shortComment || a.injuries[0]?.status || "Reported injury",
+        source: "ESPN",
       }));
+    const reportedClubInjuries = clubFplInjuries.length > 0 ? clubFplInjuries : espnClubInjuries;
+    const reportedOppInjuries = oppFplInjuries;
 
     // Real projected xG derived from actual recent goal trends when available
     const avgFor = (series) =>
@@ -1351,8 +1360,8 @@ export async function GET(request) {
           away: isSelectedHome ? effectiveOppXgTrend : effectiveClubXgTrend,
         },
         teamNews: {
-          home: isSelectedHome ? reportedClubInjuries : [],
-          away: isSelectedHome ? [] : reportedClubInjuries,
+          home: isSelectedHome ? reportedClubInjuries : reportedOppInjuries,
+          away: isSelectedHome ? reportedOppInjuries : reportedClubInjuries,
         },
         keyDuel: {
           home: {

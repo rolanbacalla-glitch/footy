@@ -3,6 +3,7 @@ import { fetchWithFallback } from "../../../lib/apiFallback";
 import { getTeamManagerInfo } from "../../../data/premierLeagueManagers";
 
 import { formatSeasonLabel, getCurrentSeasonLabel } from "../../../lib/season";
+import { buildStandingsFromFpl } from "../../../lib/fplData";
 
 // Cache live standings for 3 minutes
 let cachedStandings = null;
@@ -97,6 +98,19 @@ export async function GET() {
     return NextResponse.json(payload, { headers: CACHE_HEADERS });
   } catch (err) {
     console.error("Live Standings Fallback Chain Failed:", err);
+    const fplTable = await buildStandingsFromFpl().catch(() => null);
+    if (fplTable && fplTable.length > 0) {
+      const payload = {
+        source: "Fantasy Premier League API (Fallback)",
+        isLive: true,
+        seasonLabel: getCurrentSeasonLabel(),
+        lastUpdated: new Date().toISOString(),
+        standings: fplTable,
+      };
+      cachedStandings = payload;
+      lastFetchedTime = now;
+      return NextResponse.json(payload, { headers: CACHE_HEADERS });
+    }
     return NextResponse.json(
       {
         source: "Fallback Chain Exhausted",

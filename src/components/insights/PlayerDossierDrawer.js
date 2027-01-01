@@ -493,15 +493,40 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
               </div>
 
               <div className="text-right shrink-0">
-                <span className="text-[11px] text-[#8A8D96] block">Fitness</span>
+                <span className="text-[11px] text-[#8A8D96] block">
+                  {liveData?.fpl?.availability ? "Availability" : "Fitness"}
+                </span>
                 <div className="flex items-center justify-end gap-1 mt-0.5">
-                  <HeartPulse className="w-3.5 h-3.5 text-[#D2F865]" />
+                  <HeartPulse
+                    className={`w-3.5 h-3.5 ${
+                      liveData?.fpl?.availability?.status === "out" || liveData?.fpl?.availability?.status === "booking"
+                        ? "text-[#F26E7C]"
+                        : liveData?.fpl?.availability?.status === "doubt"
+                        ? "text-[#F4BA5B]"
+                        : "text-[#D2F865]"
+                    }`}
+                  />
                   <span className="font-mono font-semibold text-sm text-white tabular-nums">
-                    {profile.fitness}%
+                    {typeof liveData?.fpl?.availability?.chanceOfPlaying === "number"
+                      ? `${liveData.fpl.availability.chanceOfPlaying}%`
+                      : `${profile.fitness}%`}
                   </span>
                 </div>
               </div>
             </div>
+
+            {liveData?.fpl?.availability?.news && (
+              <div
+                className={`mt-3 px-3 py-2 rounded-lg border text-xs leading-snug ${
+                  liveData.fpl.availability.status === "out" || liveData.fpl.availability.status === "booking"
+                    ? "bg-[#F26E7C]/10 border-[#F26E7C]/30 text-[#FFB8C0]"
+                    : "bg-[#F4BA5B]/10 border-[#F4BA5B]/30 text-[#FCE1A6]"
+                }`}
+              >
+                <span className="font-medium">Team news (FPL): </span>
+                {liveData.fpl.availability.news}
+              </div>
+            )}
 
             <div className="mt-5 pt-4 border-t border-white/[0.07]">
               <div className="flex items-center gap-2 text-xs font-medium text-white">
@@ -738,6 +763,76 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
                         </div>
                       )}
                     </>
+                  )}
+
+                  {liveData.fpl && (
+                    <div className="py-2.5 border-b border-white/[0.06]">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-[10px] font-medium text-[#8A8D96]">
+                          Premier League Expected Output
+                        </span>
+                        <span className="text-[10px] font-mono text-[#6F727C]">
+                          FPL Official · {liveData.fpl.plMinutes.toLocaleString("en-GB")} mins
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center">
+                        {isGk ? (
+                          <>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">xGC</span>
+                              <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                                {liveData.fpl.plXgc ?? "—"}
+                              </span>
+                            </div>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">Saves</span>
+                              <span className="font-mono text-xs text-[#D2F865] tabular-nums mt-0.5 block">
+                                {liveData.fpl.plSaves ?? 0}
+                              </span>
+                            </div>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">Form</span>
+                              <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                                {liveData.fpl.plForm ?? "—"}
+                              </span>
+                            </div>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">Pts</span>
+                              <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                                {liveData.fpl.plPoints ?? 0}
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">xG</span>
+                              <span className="font-mono text-xs text-[#D2F865] tabular-nums mt-0.5 block">
+                                {liveData.fpl.plXg ?? "—"}
+                              </span>
+                            </div>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">xA</span>
+                              <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                                {liveData.fpl.plXa ?? "—"}
+                              </span>
+                            </div>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">xGI</span>
+                              <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                                {liveData.fpl.plXgi ?? "—"}
+                              </span>
+                            </div>
+                            <div className="px-1">
+                              <span className="text-[10px] text-[#8A8D96] block">Form</span>
+                              <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                                {liveData.fpl.plForm ?? "—"}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   )}
 
                   {liveData.competitions?.length > 0 && (

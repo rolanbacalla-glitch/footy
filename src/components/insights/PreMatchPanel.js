@@ -644,6 +644,43 @@ export default function PreMatchPanel({
               </button>
             </div>
           </Card>
+
+          {((pm.teamNews?.home?.length || 0) > 0 || (pm.teamNews?.away?.length || 0) > 0) && (
+            <div className="sm:col-span-2 lg:col-span-3">
+              <Card icon={HeartPulse} title="Team News & Injuries (FPL Live)">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    { team: homeTeam, items: pm.teamNews?.home || [] },
+                    { team: awayTeam, items: pm.teamNews?.away || [] },
+                  ]
+                    .filter((group) => group.items.length > 0)
+                    .map((group) => (
+                      <div key={group.team} className="space-y-1.5">
+                        <span className="text-[11px] font-medium text-[#8A8D96] block">
+                          {group.team}
+                        </span>
+                        {group.items.slice(0, 5).map((item, idx) => (
+                          <div key={`${group.team}-${idx}`} className="flex items-start justify-between gap-2 text-xs">
+                            <span className="text-white/90 font-medium truncate">
+                              {item.name}
+                            </span>
+                            <span
+                              className={`text-[11px] text-right shrink-0 ${
+                                item.status === "out" || item.status === "booking"
+                                  ? "text-[#F26E7C]"
+                                  : "text-[#F4BA5B]"
+                              }`}
+                            >
+                              {item.detail}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                </div>
+              </Card>
+            </div>
+          )}
         </div>
       )}
 
