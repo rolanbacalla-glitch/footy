@@ -60,7 +60,7 @@ export default function FixturesView({
     return Array.from(groups.entries());
   }, [filteredFixtures]);
 
-  const clubName = selectedClub?.name || "Liverpool";
+  const clubName = selectedClub?.name || "Club";
 
   return (
     <section

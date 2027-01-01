@@ -582,7 +582,15 @@ export async function GET(request) {
     let targetSummaryData = null;
     const requestedOrFallbackId = cleanEventId || targetEvent?.id || pastEvents[0]?.id;
     if (requestedOrFallbackId) {
-      const summarySlugs = ["eng.1", "uefa.champions", "uefa.europa", "uefa.europa.conf"];
+      const summarySlugs = [
+        "eng.1",
+        "eng.fa",
+        "eng.league_cup",
+        "eng.charity",
+        "uefa.champions",
+        "uefa.europa",
+        "uefa.europa.conf",
+      ];
       for (const slug of summarySlugs) {
         try {
           const sumRes = await fetch(

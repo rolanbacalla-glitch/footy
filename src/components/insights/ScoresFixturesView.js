@@ -446,7 +446,7 @@ export default function ScoresFixturesView({
   const isLoading = !activePayload && errorDate !== selectedDate;
   const isRefreshing = manualRefreshing && Boolean(activePayload);
   const hasActiveFilters = statusFilter !== "all" || compFilter !== "all" || search.trim() !== "";
-  const clubName = selectedClub?.name || "Liverpool";
+  const clubName = selectedClub?.name || "Club";
 
   return (
     <section

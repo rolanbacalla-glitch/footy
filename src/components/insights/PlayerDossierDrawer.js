@@ -11,7 +11,7 @@ import {
 import { computeTransparentRating } from "../../lib/tacticalInsights";
 import { getCurrentSeasonLabel } from "../../lib/season";
 
-// Tactical profiles and per-90 benchmark datasets for Liverpool FC squad
+// Legacy static role profiles kept for exported compatibility; live dossiers hydrate across all Premier League clubs
 export const PLAYER_PROFILES = {
   alisson: {
     fullName: "Alisson Becker",

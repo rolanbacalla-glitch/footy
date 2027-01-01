@@ -296,7 +296,6 @@ export async function buildStandingsFromFpl() {
       formation: espnClub?.formation || "Tactical Setup",
       tacticalStyle: espnClub?.tacticalStyle || "Premier League System",
       captain: espnClub?.captain || "Team Captain",
-      isLfc: (espnClub?.id || "") === "364",
     });
   }
 

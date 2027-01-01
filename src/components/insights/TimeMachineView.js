@@ -207,8 +207,8 @@ export default function TimeMachineView({
   isLoadingContext = false,
   onOpenInMatchCentre = null,
 }) {
-  const clubName = selectedClub?.name || activeMatch?.clubName || "Liverpool";
-  const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "LIV";
+  const clubName = selectedClub?.name || activeMatch?.clubName || "Club";
+  const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "CLB";
 
   const archiveMatches = React.useMemo(() => {
     const xi = activeMatch?.startingXI || [];
@@ -227,10 +227,10 @@ export default function TimeMachineView({
     const p4 = xi[5] || { name: `${clubShort} Pivot`, pos: "Central Mid" };
     const p5 = xi[0] || { name: `${clubShort} Keeper`, pos: "Goalkeeper" };
 
-    // Always surface the most recently played matches first (PL + European)
+    // Always surface the most recently played matches first across PL, domestic cups & UEFA
     const sortedRecent = [...(recentMatches || [])]
       .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
-      .slice(0, 6);
+      .slice(0, 10);
 
     const recentArchiveCards = sortedRecent.map((rm, idx) => {
       const hs = parseInt(rm.homeScore ?? "1", 10);
@@ -306,12 +306,7 @@ export default function TimeMachineView({
       };
     });
 
-    if (recentArchiveCards.length > 0) {
-      return recentArchiveCards;
-    }
-
-    const isLiverpool = String(selectedClub?.id || "364") === "364";
-    return isLiverpool ? HISTORIC_MATCHES : [];
+    return recentArchiveCards;
   }, [
     recentMatches,
     activeMatch?.startingXI,

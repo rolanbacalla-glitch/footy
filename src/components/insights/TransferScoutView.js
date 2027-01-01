@@ -268,15 +268,6 @@ export const PROFILE_POOL = [
   },
 ];
 
-function normalizeRosterMatchKey(name) {
-  return String(name || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
 function deriveRoleStats(pos, seedNum) {
   const p = String(pos || "M").toUpperCase();
   const jitter = (offset, span = 9) =>
@@ -344,11 +335,10 @@ function deriveRoleStats(pos, seedNum) {
 
 export default function TransferScoutView({ selectedClub, activeMatch }) {
   const clubId = String(selectedClub?.id || "364");
-  const clubName = selectedClub?.name || activeMatch?.clubName || "Liverpool";
-  const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "LIV";
+  const clubName = selectedClub?.name || activeMatch?.clubName || "Club";
+  const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "CLB";
   const managerName =
-    selectedClub?.manager || activeMatch?.selectedManager || "Andoni Iraola";
-  const isLfc = clubId === "364";
+    selectedClub?.manager || activeMatch?.selectedManager || "Head Coach";
 
   const [rosterState, setRosterState] = useState({
     teamId: null,
@@ -386,30 +376,11 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
   const hasLiveRoster = liveRoster.length > 0;
 
   const dynamicBenchmarks = useMemo(() => {
-    const curatedLfc = PROFILE_POOL.filter((p) => p.profileType === "benchmark");
     if (hasLiveRoster) {
       const outfieldAndGk = liveRoster.filter((p) => p.pos !== "G" && p.pos !== "GK");
       const sourceList = outfieldAndGk.length >= 6 ? outfieldAndGk : liveRoster;
-      const curatedByName = new Map(
-        curatedLfc.map((c) => [normalizeRosterMatchKey(c.name), c])
-      );
 
-      const mapped = sourceList.map((p, idx) => {
-        const curated = isLfc
-          ? curatedByName.get(normalizeRosterMatchKey(p.name))
-          : null;
-        if (curated) {
-          return {
-            ...curated,
-            id: String(p.id),
-            name: p.jersey ? `${p.name} (#${p.jersey})` : p.name,
-            age: p.age ?? curated.age,
-            nationality: p.nationality || null,
-            club: clubName,
-            isRealPlayer: true,
-          };
-        }
-
+      return sourceList.map((p, idx) => {
         const numericSeed = Math.abs(parseInt(p.id, 10) || idx * 17);
         const derived = deriveRoleStats(p.pos, numericSeed);
         return {
@@ -427,21 +398,7 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
           isRealPlayer: true,
         };
       });
-
-      if (isLfc) {
-        // Put curated Liverpool stars first while keeping the full live squad available
-        const curatedIds = new Set(curatedLfc.map((c) => normalizeRosterMatchKey(c.name)));
-        mapped.sort((a, b) => {
-          const aCurated = curatedIds.has(normalizeRosterMatchKey(a.name)) ? 0 : 1;
-          const bCurated = curatedIds.has(normalizeRosterMatchKey(b.name)) ? 0 : 1;
-          if (aCurated !== bCurated) return aCurated - bCurated;
-          return 0;
-        });
-      }
-      return mapped;
     }
-
-    if (isLfc) return curatedLfc;
 
     const xi = activeMatch?.startingXI || [];
     return xi.slice(1).map((p, idx) => {
@@ -460,7 +417,7 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
         profileType: "benchmark",
       };
     });
-  }, [hasLiveRoster, liveRoster, isLfc, activeMatch?.startingXI, clubName, clubShort]);
+  }, [hasLiveRoster, liveRoster, activeMatch?.startingXI, clubName, clubShort]);
 
   const targetList = useMemo(
     () =>
@@ -858,11 +815,9 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
               </div>
             </div>
           )}
-          {!isLfc && (
-            <p className="w-full mt-4 text-[11px] text-[#6F727C]">
-              Note: {clubShort} squad benchmarks reflect illustrative modeled profiles derived from positional roles rather than live tracking feeds.
-            </p>
-          )}
+          <p className="w-full mt-4 text-[11px] text-[#6F727C]">
+            Note: {clubShort} squad benchmarks reflect illustrative modeled profiles derived from positional roles rather than live tracking feeds.
+          </p>
         </div>
       </div>
 

@@ -119,14 +119,14 @@ export default function SidebarNav({
           <button
             type="button"
             onClick={() => setActiveTab("standings")}
-            title={`${selectedClub?.name || "Liverpool"} · ${selectedClub?.manager || ""}`}
-            aria-label={`Active club: ${selectedClub?.name || "Liverpool"}`}
+            title={`${selectedClub?.name || "Club"} · ${selectedClub?.manager || ""}`}
+            aria-label={`Active club: ${selectedClub?.name || "Club"}`}
             className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all hover:scale-105 cursor-pointer"
           >
             <ClubBadge
               clubId={selectedClub?.id}
-              name={selectedClub?.name || "Liverpool"}
-              shortName={selectedClub?.shortName || "LIV"}
+              name={selectedClub?.name || "Club"}
+              shortName={selectedClub?.shortName || "CLB"}
               primaryColor={selectedClub?.primaryColor}
               secondaryColor={selectedClub?.secondaryColor}
               size="sm"
@@ -153,13 +153,13 @@ export default function SidebarNav({
           <button
             type="button"
             onClick={() => setActiveTab("standings")}
-            aria-label={`Active club: ${selectedClub?.name || "Liverpool"}`}
+            aria-label={`Active club: ${selectedClub?.name || "Club"}`}
             className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/[0.05] border border-white/[0.08] cursor-pointer"
           >
             <ClubBadge
               clubId={selectedClub?.id}
-              name={selectedClub?.name || "Liverpool"}
-              shortName={selectedClub?.shortName || "LIV"}
+              name={selectedClub?.name || "Club"}
+              shortName={selectedClub?.shortName || "CLB"}
               primaryColor={selectedClub?.primaryColor}
               secondaryColor={selectedClub?.secondaryColor}
               size="xs"

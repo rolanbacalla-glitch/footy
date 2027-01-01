@@ -73,7 +73,6 @@ export async function GET() {
         formation: managerInfo?.formation || "Tactical Setup",
         tacticalStyle: managerInfo?.tacticalStyle || "Premier League System",
         captain: managerInfo?.captain || "Team Captain",
-        isLfc: team.id === "364" || team.displayName?.includes("Liverpool"),
       };
     });
 

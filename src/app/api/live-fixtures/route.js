@@ -782,21 +782,28 @@ export async function GET(request) {
         shortDetail: liveNextEvent.status,
         statusText: liveNextEvent.status,
         competition: liveNextEvent.competition,
-        competitionCode: liveNextEvent.competition?.toLowerCase().includes("champions")
-          ? "UCL"
-          : liveNextEvent.competition?.toLowerCase().includes("europa")
-            ? "UEL"
-            : liveNextEvent.competition?.toLowerCase().includes("conference")
-              ? "UECL"
-              : "PL",
-        competitionSlug: liveNextEvent.competition?.toLowerCase().includes("champions")
-          ? "uefa.champions"
-          : liveNextEvent.competition?.toLowerCase().includes("europa")
-            ? "uefa.europa"
-            : liveNextEvent.competition?.toLowerCase().includes("conference")
-              ? "uefa.europa.conf"
-              : "eng.1",
-        isEuropean: !liveNextEvent.competition?.toLowerCase().includes("premier"),
+        ...(() => {
+          const compLower = String(liveNextEvent.competition || "").toLowerCase();
+          if (compLower.includes("champions")) {
+            return { competitionCode: "UCL", competitionSlug: "uefa.champions", isEuropean: true };
+          }
+          if (compLower.includes("conference")) {
+            return { competitionCode: "UECL", competitionSlug: "uefa.europa.conf", isEuropean: true };
+          }
+          if (compLower.includes("europa")) {
+            return { competitionCode: "UEL", competitionSlug: "uefa.europa", isEuropean: true };
+          }
+          if (compLower.includes("fa cup")) {
+            return { competitionCode: "FAC", competitionSlug: "eng.fa", isEuropean: false };
+          }
+          if (compLower.includes("carabao") || compLower.includes("efl cup") || compLower.includes("league cup")) {
+            return { competitionCode: "EFL", competitionSlug: "eng.league_cup", isEuropean: false };
+          }
+          if (compLower.includes("community shield")) {
+            return { competitionCode: "CS", competitionSlug: "eng.charity", isEuropean: false };
+          }
+          return { competitionCode: "PL", competitionSlug: "eng.1", isEuropean: false };
+        })(),
         broadcast: liveNextEvent.broadcast,
         attendance: null,
         homeTeamId: liveNextEvent.isHome ? String(teamId) : String(liveNextEvent.opponentId || ""),
