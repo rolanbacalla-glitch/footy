@@ -11,9 +11,10 @@ import {
   readHeadSnippet,
   safeFetchPublicHtml,
   extractOgImage,
+  getSourceFeedMetadata,
   computeImportanceScore,
   isRelevantStory,
-  isDuplicateHeadline,
+  findDuplicateClusterIndex,
 } from "../../../lib/newsFeedHelpers";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +23,7 @@ const CACHE_TTL_MS = 3 * 60 * 1000;
 const OG_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_NEWS_CACHE_ENTRIES = 30;
 const MAX_OG_CACHE_ENTRIES = 400;
-const MAX_OG_ENRICH_PER_CLUB = 6;
+const MAX_OG_ENRICH_PER_CLUB = 8;
 
 const newsCache = new Map();
 const ogCache = new Map();
@@ -174,6 +175,7 @@ export async function GET(request) {
   });
 
   const sourcesStatus = rawResults.map(({ meta, ok, items }) => {
+    const feedInfo = getSourceFeedMetadata(meta.id);
     if (!ok) {
       return {
         id: meta.id,
@@ -182,6 +184,7 @@ export async function GET(request) {
         ok: false,
         count: 0,
         withImages: 0,
+        ...feedInfo,
       };
     }
     const matched = items.filter((item) => isRelevantStory(item, club));
@@ -192,6 +195,7 @@ export async function GET(request) {
       ok: true,
       count: matched.length,
       withImages: matched.filter((i) => Boolean(i.imageUrl)).length,
+      ...feedInfo,
     };
   });
 
@@ -201,8 +205,12 @@ export async function GET(request) {
     item.importanceScore = computeImportanceScore(item, club, now);
   }
 
+  // Sort highest trust tier & importance first so the best publisher anchors each story cluster.
   relevantItems.sort(
-    (a, b) => b.importanceScore - a.importanceScore || b.timestamp - a.timestamp
+    (a, b) =>
+      b.importanceScore - a.importanceScore ||
+      (a.sourceTier || 4) - (b.sourceTier || 4) ||
+      b.timestamp - a.timestamp
   );
 
   const deduped = [];
@@ -211,15 +219,55 @@ export async function GET(request) {
 
   for (const item of relevantItems) {
     if (seenIds.has(item.id) || seenUrls.has(item.url)) continue;
-    if (isDuplicateHeadline(item, deduped)) continue;
+    const matchIdx = findDuplicateClusterIndex(item, deduped, club);
+    if (matchIdx !== -1) {
+      const parent = deduped[matchIdx];
+      const existingPubs = new Set([
+        (parent.publisher || "").toLowerCase(),
+        ...(parent.corroboratedBy || []).map((c) => (c.publisher || "").toLowerCase()),
+      ]);
+      const candPubLower = (item.publisher || "").toLowerCase();
+      if (candPubLower && !existingPubs.has(candPubLower) && parent.corroboratedBy.length < 6) {
+        parent.corroboratedBy.push({
+          publisher: item.publisher,
+          url: item.url,
+          feedId: item.feedId,
+          sourceTier: item.sourceTier || 4,
+          tierLabel: item.tierLabel || "Unverified Source",
+          shortTier: item.shortTier || "Unverified",
+          trustGroup: item.trustGroup || "aggregator",
+          publishedAt: item.publishedAt,
+        });
+        parent.corroborationCount = 1 + parent.corroboratedBy.length;
+      }
+      seenIds.add(item.id);
+      seenUrls.add(item.url);
+      continue;
+    }
+
     seenIds.add(item.id);
     seenUrls.add(item.url);
-    deduped.push(item);
+    deduped.push({
+      ...item,
+      corroboratedBy: [],
+      corroborationCount: 1,
+    });
+  }
+
+  // Recompute scores with multi-source corroboration boosts before picking OG enrichment targets.
+  for (const item of deduped) {
+    item.corroboratedBy.sort((a, b) => (a.sourceTier || 4) - (b.sourceTier || 4));
+    item.importanceScore = computeImportanceScore(item, club, now);
   }
 
   const gNewsCandidates = deduped
     .filter((item) => item.feedId === "google-news" && !item.imageUrl)
-    .sort((a, b) => b.importanceScore - a.importanceScore || b.timestamp - a.timestamp)
+    .sort(
+      (a, b) =>
+        (a.sourceTier || 4) - (b.sourceTier || 4) ||
+        b.importanceScore - a.importanceScore ||
+        b.timestamp - a.timestamp
+    )
     .slice(0, MAX_OG_ENRICH_PER_CLUB);
 
   if (gNewsCandidates.length > 0) {
@@ -235,22 +283,34 @@ export async function GET(request) {
 
   const rankedArticles = [...deduped]
     .sort((a, b) => b.importanceScore - a.importanceScore || b.timestamp - a.timestamp)
-    .slice(0, 24);
+    .slice(0, 30);
 
   const topStories = [];
   const usedIds = new Set();
   const publisherCounts = new Map();
 
+  // Pass 1: Fact-first Top Stories — Tier 1/2 verified/press with clean imagery (max 2 per publisher across all 4 slots).
   for (const item of rankedArticles) {
     if (topStories.length >= 4) break;
-    if (!item.imageUrl || item.isVideo) continue;
+    if (!item.imageUrl || item.isVideo || (item.sourceTier || 4) > 2) continue;
     const pCount = publisherCounts.get(item.publisher) || 0;
-    if (pCount >= 2 && topStories.length < 3) continue;
+    if (pCount >= 2) continue;
     topStories.push({ ...item, isImportant: true });
     usedIds.add(item.id);
     publisherCounts.set(item.publisher, pCount + 1);
   }
 
+  // Pass 2: Still prefer Tier 1/2 factual stories (even without image) before letting opinion/rumor into Top Stories.
+  if (topStories.length < 4) {
+    for (const item of rankedArticles) {
+      if (topStories.length >= 4) break;
+      if (usedIds.has(item.id) || item.isVideo || (item.sourceTier || 4) > 2) continue;
+      topStories.push({ ...item, isImportant: true });
+      usedIds.add(item.id);
+    }
+  }
+
+  // Pass 3: Fallback only if a club genuinely has fewer than 4 Tier 1/2 stories.
   if (topStories.length < 4) {
     for (const item of rankedArticles) {
       if (topStories.length >= 4) break;
@@ -299,6 +359,38 @@ export async function GET(request) {
     club: annotatedArticles.filter((a) => a.category === "club").length,
   };
 
+  const publisherAgg = new Map();
+  for (const a of deduped) {
+    const key = a.publisher || "Unknown";
+    const existing = publisherAgg.get(key);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      publisherAgg.set(key, {
+        publisher: key,
+        count: 1,
+        sourceTier: a.sourceTier || 4,
+        tierLabel: a.tierLabel || "Unverified Source",
+        shortTier: a.shortTier || "Unverified",
+        trustGroup: a.trustGroup || "aggregator",
+      });
+    }
+  }
+
+  const topPublishers = Array.from(publisherAgg.values())
+    .sort((a, b) => a.sourceTier - b.sourceTier || b.count - a.count)
+    .slice(0, 10);
+
+  const sourceSummary = {
+    totalMatched: deduped.length,
+    verifiedCount: deduped.filter((a) => a.sourceTier === 1).length,
+    pressCount: deduped.filter((a) => a.sourceTier === 2).length,
+    opinionCount: deduped.filter((a) => a.sourceTier === 3).length,
+    aggregatorCount: deduped.filter((a) => a.sourceTier >= 4).length,
+    corroboratedStories: deduped.filter((a) => (a.corroborationCount || 1) >= 2).length,
+    topPublishers,
+  };
+
   const payload = {
     club: club.name,
     teamId,
@@ -310,6 +402,7 @@ export async function GET(request) {
     articles: annotatedArticles,
     bySource,
     sourcesStatus,
+    sourceSummary,
     categoryCounts,
   };
 

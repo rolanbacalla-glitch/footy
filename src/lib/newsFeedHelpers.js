@@ -277,38 +277,236 @@ export function normalizePublisher(rawPublisher, feedId) {
     return "Press Wire";
   }
   const lower = cleaned.toLowerCase();
-  if (lower === "bbc" || lower === "bbc.co.uk" || lower === "bbc sport pl") return "BBC Sport";
-  if (lower === "espn.com" || lower === "espn fc") return "ESPN";
+  if (lower === "bbc" || lower === "bbc.co.uk" || lower === "bbc sport pl" || lower === "bbc sport news" || lower === "bbc.com") return "BBC Sport";
+  if (lower === "espn.com" || lower === "espn fc" || lower === "espn uk" || lower === "espn.co.uk") return "ESPN";
   if (lower === "football365.com") return "Football365";
-  if (lower === "independent" || lower === "independent.co.uk") return "The Independent";
-  if (lower === "standard" || lower === "standard.co.uk") return "Evening Standard";
+  if (lower === "independent" || lower === "independent.co.uk" || lower === "the independent uk") return "The Independent";
+  if (
+    lower === "standard" ||
+    lower === "standard.co.uk" ||
+    lower === "the standard" ||
+    lower === "london standard" ||
+    lower === "london evening standard"
+  ) {
+    return "Evening Standard";
+  }
   if (lower === "liverpoolfc.com") return "Liverpool FC";
   if (lower === "arsenal.com") return "Arsenal FC";
   if (lower === "chelseafc.com") return "Chelsea FC";
   if (lower === "manutd.com") return "Manchester United";
   if (lower === "mancity.com") return "Manchester City";
   if (lower === "tottenhamhotspur.com") return "Tottenham Hotspur";
+  if (lower === "newcastleunited.com" || lower === "nufc.co.uk") return "Newcastle United";
+  if (lower === "avfc.co.uk") return "Aston Villa";
+  if (lower === "evertonfc.com") return "Everton";
+  if (lower === "whufc.com") return "West Ham United";
+  if (lower === "fulhamfc.com") return "Fulham";
+  if (lower === "brightonandhovealbion.com") return "Brighton";
+  if (lower === "brentfordfc.com") return "Brentford";
+  if (lower === "afcb.co.uk") return "AFC Bournemouth";
+  if (lower === "cpfc.co.uk") return "Crystal Palace";
+  if (lower === "leedsunited.com") return "Leeds United";
+  if (lower === "safc.com") return "Sunderland";
+  if (lower === "ccfc.co.uk") return "Coventry City";
+  if (lower === "itfc.co.uk") return "Ipswich Town";
+  if (lower === "nottinghamforest.co.uk") return "Nottingham Forest";
+  if (lower === "wearehullcity.co.uk") return "Hull City";
   if (lower === "theathletic.com" || lower === "nytimes.com") return "The Athletic";
+  if (lower === "skysports.com" || lower === "sky sports news" || lower === "sky sports football") return "Sky Sports";
+  if (lower === "telegraph.co.uk" || lower === "the daily telegraph" || lower === "daily telegraph") return "The Telegraph";
+  if (lower === "theguardian.com" || lower === "guardian") return "The Guardian";
+  if (lower === "thetimes.com" || lower === "thetimes.co.uk" || lower === "the sunday times") return "The Times";
+  if (lower === "mirror.co.uk" || lower === "daily mirror" || lower === "mirror football") return "The Mirror";
+  if (lower === "express.co.uk" || lower === "daily express sport") return "Daily Express";
+  if (lower === "dailymail.co.uk" || lower === "mail online" || lower === "mailonline") return "Daily Mail";
+  if (lower === "vavel.com") return "VAVEL";
   return cleaned;
 }
 
-const PUBLISHER_TIERS = [
-  { match: /bbc sport|bbc\.co\.uk|the athletic|reuters|associated press|sky sports|the guardian|espn/i, score: 24 },
-  { match: /telegraph|the times|the independent|evening standard|financial times|liverpool fc|arsenal|chelsea|manchester united|manchester city|tottenham|newcastle|aston villa|brighton|everton|west ham|fulham|brentford|bournemouth|crystal palace|leeds|sunderland|coventry|ipswich|nottingham forest|hull/i, score: 20 },
-  { match: /football365|the mirror|daily mail|daily express|talksport|fourfourtwo|goal\.com|90min|football\.london|liverpool echo|manchester evening news/i, score: 12 },
-  { match: /sports mole|givemesport|footballtransfers|teamtalk|caughtoffside|empire of the kop|rousing the kop|hitc|tbr football|sport witness|toffeeweb|football insider/i, score: 4 },
-];
+const OFFICIAL_CLUB_PATTERN =
+  /^(liverpool fc|arsenal fc|arsenal|chelsea fc|chelsea|manchester united|manchester city|tottenham hotspur|newcastle united|aston villa|brighton & hove albion|brighton|everton|west ham united|fulham|brentford|afc bournemouth|crystal palace|leeds united|sunderland|coventry city|ipswich town|nottingham forest|hull city|premierleague\.com|premier league)$/i;
+
+const TIER1_PUBLISHERS =
+  /\b(bbc sport|bbc|the athletic|reuters|associated press|pa media|sky sports|the guardian|espn|the telegraph|telegraph|the times|financial times|itv sport|tnt sports)\b/i;
+
+const TIER2_PUBLISHERS =
+  /\b(the independent|independent|evening standard|london standard|liverpool echo|manchester evening news|sunderland echo|chronicle live|newcastle chronicle|birmingham mail|yorkshire evening post|coventry telegraph|east anglian daily times|sussex express|bournemouth echo|lancashire telegraph|the northern echo|getreading|irish times|scotsman|herald|bbc radio)\b/i;
+
+const TIER3_OPINION_PUBLISHERS =
+  /\b(football365|the mirror|daily mirror|mirror|daily mail|daily express|express|the sun|talksport|fourfourtwo|goal\.com|goal|90min|football\.london|metro|daily star)\b/i;
+
+const TIER4_AGGREGATOR_PUBLISHERS =
+  /\b(sports mole|givemesport|footballtransfers|teamtalk|caughtoffside|empire of the kop|rousing the kop|hitc|tbr football|sport witness|toffeeweb|football insider|liverpool\.com|bavarian football works|yardbarker|clutchpoints|onefootball|tribal football|footy accumulator|anfield watch|anfield index|pain in the arsenal|just arsenal|we ain't got no history|the chelsea chronicle)\b/i;
+
+export function getSourceFeedMetadata(feedId) {
+  switch (feedId) {
+    case "bbc-sport":
+      return {
+        tier: 1,
+        tierLabel: "Tier 1 · Verified",
+        shortTier: "Verified",
+        trustGroup: "verified",
+        role: "Club RSS feed",
+      };
+    case "bbc-sport-pl":
+      return {
+        tier: 1,
+        tierLabel: "Tier 1 · Verified",
+        shortTier: "Verified",
+        trustGroup: "verified",
+        role: "Premier League RSS",
+      };
+    case "espn":
+      return {
+        tier: 1,
+        tierLabel: "Tier 1 · Verified",
+        shortTier: "Verified",
+        trustGroup: "verified",
+        role: "Structured JSON feed",
+      };
+    case "independent-pl":
+      return {
+        tier: 2,
+        tierLabel: "Tier 2 · Press",
+        shortTier: "Press",
+        trustGroup: "press",
+        role: "National press RSS",
+      };
+    case "evening-standard":
+      return {
+        tier: 2,
+        tierLabel: "Tier 2 · Press",
+        shortTier: "Press",
+        trustGroup: "press",
+        role: "London press RSS",
+      };
+    case "football365":
+      return {
+        tier: 3,
+        tierLabel: "Tier 3 · Opinion/Rumor",
+        shortTier: "Opinion",
+        trustGroup: "opinion",
+        role: "Editorial & rumor blog",
+      };
+    case "google-news":
+    default:
+      return {
+        tier: 0,
+        tierLabel: "Mixed · Per Publisher",
+        shortTier: "Wire",
+        trustGroup: "mixed",
+        role: "Multi-publisher wire",
+      };
+  }
+}
+
+export function getSourceMeta(publisher, feedId) {
+  const pub = (publisher || "").trim();
+
+  if (feedId === "bbc-sport" || feedId === "bbc-sport-pl" || feedId === "espn") {
+    return {
+      tier: 1,
+      tierLabel: "Tier 1 · Verified",
+      shortTier: "Verified",
+      trustGroup: "verified",
+      isOfficialClub: false,
+    };
+  }
+  if (feedId === "independent-pl" || feedId === "evening-standard") {
+    return {
+      tier: 2,
+      tierLabel: "Tier 2 · Press",
+      shortTier: "Press",
+      trustGroup: "press",
+      isOfficialClub: false,
+    };
+  }
+  if (feedId === "football365") {
+    return {
+      tier: 3,
+      tierLabel: "Tier 3 · Opinion/Rumor",
+      shortTier: "Opinion",
+      trustGroup: "opinion",
+      isOfficialClub: false,
+    };
+  }
+
+  if (OFFICIAL_CLUB_PATTERN.test(pub)) {
+    return {
+      tier: 1,
+      tierLabel: "Official Club",
+      shortTier: "Official",
+      trustGroup: "verified",
+      isOfficialClub: true,
+    };
+  }
+  if (TIER1_PUBLISHERS.test(pub)) {
+    return {
+      tier: 1,
+      tierLabel: "Tier 1 · Verified",
+      shortTier: "Verified",
+      trustGroup: "verified",
+      isOfficialClub: false,
+    };
+  }
+  if (TIER2_PUBLISHERS.test(pub)) {
+    return {
+      tier: 2,
+      tierLabel: "Tier 2 · Press",
+      shortTier: "Press",
+      trustGroup: "press",
+      isOfficialClub: false,
+    };
+  }
+  if (TIER3_OPINION_PUBLISHERS.test(pub)) {
+    return {
+      tier: 3,
+      tierLabel: "Tier 3 · Opinion/Rumor",
+      shortTier: "Opinion",
+      trustGroup: "opinion",
+      isOfficialClub: false,
+    };
+  }
+  if (TIER4_AGGREGATOR_PUBLISHERS.test(pub)) {
+    return {
+      tier: 4,
+      tierLabel: "Unverified Aggregator",
+      shortTier: "Aggregator",
+      trustGroup: "aggregator",
+      isOfficialClub: false,
+    };
+  }
+
+  return {
+    tier: 4,
+    tierLabel: "Unverified Source",
+    shortTier: "Unverified",
+    trustGroup: "aggregator",
+    isOfficialClub: false,
+  };
+}
 
 function getPublisherScore(publisher, feedId) {
-  if (feedId === "bbc-sport" || feedId === "bbc-sport-pl") return 26;
-  if (feedId === "espn") return 25;
-  if (feedId === "independent-pl" || feedId === "evening-standard") return 22;
-  if (feedId === "football365") return 16;
-  for (const tier of PUBLISHER_TIERS) {
-    if (tier.match.test(publisher || "")) return tier.score;
+  const meta = getSourceMeta(publisher, feedId);
+  if (meta.isOfficialClub) return 32;
+  if (meta.tier === 1) {
+    if (feedId === "bbc-sport" || feedId === "bbc-sport-pl") return 30;
+    if (feedId === "espn") return 29;
+    return 28;
   }
-  return 8;
+  if (meta.tier === 2) return 20;
+  if (meta.tier === 3) return feedId === "football365" ? 8 : 7;
+  return 2;
 }
+
+const OPINION_CLICKBAIT_REGEX =
+  /\b(brain-melt|reaches decision|reach decision|dream january|could make \d+|greenlights|green light|in line to make|swoop|mailbox|mediawatch|16 conclusions|winners and losers|power rankings|sutton's predictions|transfer gossip|transfer news live:|transfer rumors, news:|fans fume|slam|slams|slammed|furious|blasts|stunning|shock move|crazy)\b/i;
+
+const SPECULATIVE_TRANSFER_REGEX =
+  /\b(reaches decision|reach decision|linked with|eyeing|eyes move|wants to leave|considering|interested in|could sign|could sell|plot|plots|raid|swoop|rumor|rumour|rumors|rumours|gossip|speculation|urged to sign|told to sign|greenlights|in line to make)\b/i;
+
+const CONFIRMED_TRANSFER_REGEX =
+  /\b(signs|signed|completes|completed|announces|announced|officially|joins|joined|agrees deal|agree deal|confirmed|permanent deal|contract extension|new contract|signs new|loan deal agreed|recalled from loan)\b/i;
 
 function classifyArticle(article) {
   if (article.isVideo) {
@@ -340,6 +538,40 @@ function classifyArticle(article) {
   return { category: "club", categoryLabel: "Club Update" };
 }
 
+export function getContentTag(article, sourceMeta) {
+  if (article.isVideo) return "Video";
+  const meta = sourceMeta || getSourceMeta(article.publisher, article.feedId);
+  if (meta.isOfficialClub) return "Official";
+
+  const title = article.title || "";
+  const isOpinionHeadline =
+    /\b(opinion|column|verdict|why |should |mailbox|mediawatch|16 conclusions|winners and losers|power rankings|predictions|brain-melt|analysis:)\b/i.test(
+      title
+    );
+
+  if (article.category === "transfers") {
+    if (meta.tier <= 2 && CONFIRMED_TRANSFER_REGEX.test(title) && !SPECULATIVE_TRANSFER_REGEX.test(title)) {
+      return "Confirmed";
+    }
+    if (meta.tier >= 3 || SPECULATIVE_TRANSFER_REGEX.test(title)) {
+      return "Transfer Rumor";
+    }
+    return "Transfer Report";
+  }
+
+  if (meta.trustGroup === "aggregator") {
+    return isOpinionHeadline ? "Opinion" : "Unverified";
+  }
+
+  if (meta.trustGroup === "opinion" || isOpinionHeadline) {
+    return "Opinion";
+  }
+
+  if (article.category === "injuries") return "Squad Update";
+  if (article.category === "matchday") return "Match Report";
+  return "Report";
+}
+
 export function computeImportanceScore(item, club, nowMs) {
   const ageHours = item.timestamp
     ? Math.max(0, (nowMs - item.timestamp) / (3600 * 1000))
@@ -360,8 +592,9 @@ export function computeImportanceScore(item, club, nowMs) {
       ? 7
       : 2;
 
+  const meta = getSourceMeta(item.publisher, item.feedId);
   const sourceScore = getPublisherScore(item.publisher, item.feedId);
-  const mediaScore = item.imageUrl ? 18 : 0;
+  const mediaScore = item.imageUrl ? 14 : 0;
   const deckScore = item.summary && item.summary.length >= 40 ? 6 : 0;
 
   const titleLower = item.title.toLowerCase();
@@ -379,6 +612,15 @@ export function computeImportanceScore(item, club, nowMs) {
       item.title
     );
   const roundupPenalty = isGenericRoundup ? -18 : 0;
+  const opinionPenalty =
+    OPINION_CLICKBAIT_REGEX.test(item.title) && !meta.isOfficialClub ? -16 : 0;
+
+  const extraSources = Math.max(0, (item.corroborationCount || 1) - 1);
+  const tier12Corroborators = Array.isArray(item.corroboratedBy)
+    ? item.corroboratedBy.filter((c) => c.sourceTier <= 2).length
+    : 0;
+  const corroborationBoost =
+    Math.min(extraSources, 3) * 8 + Math.min(tier12Corroborators, 2) * 4;
 
   return Math.round(
     recencyScore +
@@ -386,8 +628,10 @@ export function computeImportanceScore(item, club, nowMs) {
       mediaScore +
       deckScore +
       relevanceScore +
+      corroborationBoost +
       videoPenalty +
-      roundupPenalty
+      roundupPenalty +
+      opinionPenalty
   );
 }
 
@@ -479,7 +723,19 @@ export function parseRssItems(xml, sourceMeta) {
     };
 
     const { category, categoryLabel } = classifyArticle(baseItem);
-    parsed.push({ ...baseItem, category, categoryLabel });
+    const sourceMetaInfo = getSourceMeta(baseItem.publisher, baseItem.feedId);
+    const contentTag = getContentTag({ ...baseItem, category }, sourceMetaInfo);
+    parsed.push({
+      ...baseItem,
+      category,
+      categoryLabel,
+      sourceTier: sourceMetaInfo.tier,
+      tierLabel: sourceMetaInfo.tierLabel,
+      shortTier: sourceMetaInfo.shortTier,
+      trustGroup: sourceMetaInfo.trustGroup,
+      isOfficialClub: sourceMetaInfo.isOfficialClub,
+      contentTag,
+    });
   }
 
   return parsed;
@@ -548,7 +804,19 @@ export function parseEspnItems(json, sourceMeta) {
     };
 
     const { category, categoryLabel } = classifyArticle(baseItem);
-    parsed.push({ ...baseItem, category, categoryLabel });
+    const sourceMetaInfo = getSourceMeta(baseItem.publisher, baseItem.feedId);
+    const contentTag = getContentTag({ ...baseItem, category }, sourceMetaInfo);
+    parsed.push({
+      ...baseItem,
+      category,
+      categoryLabel,
+      sourceTier: sourceMetaInfo.tier,
+      tierLabel: sourceMetaInfo.tierLabel,
+      shortTier: sourceMetaInfo.shortTier,
+      trustGroup: sourceMetaInfo.trustGroup,
+      isOfficialClub: sourceMetaInfo.isOfficialClub,
+      contentTag,
+    });
   }
 
   return parsed;
@@ -679,22 +947,57 @@ export function isRelevantStory(item, club) {
   return aliases.some((alias) => matchesPhrase(text, alias));
 }
 
-function tokenizeForOverlap(text) {
+const CLUSTER_STOPWORDS = new Set([
+  "with", "from", "that", "this", "have", "will", "would", "could", "should",
+  "after", "before", "about", "over", "into", "more", "than", "when", "what",
+  "says", "said", "make", "made", "back", "next", "last", "first", "news",
+  "live", "report", "update", "premier", "league", "football", "club", "team",
+  "players", "player", "season", "match", "game", "transfer", "transfers",
+  "january", "summer", "window", "amid", "latest", "here", "just", "their",
+  "been", "they", "them", "very", "also", "against", "under", "still",
+]);
+
+function tokenizeForOverlap(text, excludeTokens = null) {
   return new Set(
     text
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ")
       .split(/\s+/)
-      .filter((w) => w.length >= 4)
+      .filter(
+        (w) =>
+          w.length >= 4 &&
+          !CLUSTER_STOPWORDS.has(w) &&
+          !(excludeTokens && excludeTokens.has(w))
+      )
   );
 }
 
-export function isDuplicateHeadline(candidate, existingList) {
-  const cTokens = tokenizeForOverlap(candidate.title);
-  if (cTokens.size < 3) return false;
+function buildClubExcludeTokens(club) {
+  const excluded = new Set();
+  if (!club) return excluded;
+  const parts = `${club.name || ""} ${club.manager || ""}`
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 4);
+  for (const p of parts) excluded.add(p);
+  const aliases = CLUB_RELEVANCE_ALIASES[club.id] || [];
+  for (const alias of aliases) {
+    for (const w of alias.toLowerCase().split(/\s+/)) {
+      if (w.length >= 4) excluded.add(w);
+    }
+  }
+  return excluded;
+}
 
-  for (const item of existingList) {
-    const itemTokens = tokenizeForOverlap(item.title);
+export function findDuplicateClusterIndex(candidate, existingList, club = null) {
+  const excludeTokens = buildClubExcludeTokens(club);
+  const cTokens = tokenizeForOverlap(candidate.title, excludeTokens);
+  if (cTokens.size < 3) return -1;
+
+  for (let i = 0; i < existingList.length; i += 1) {
+    const item = existingList[i];
+    const itemTokens = tokenizeForOverlap(item.title, excludeTokens);
     if (itemTokens.size < 3) continue;
 
     let overlap = 0;
@@ -702,11 +1005,21 @@ export function isDuplicateHeadline(candidate, existingList) {
       if (itemTokens.has(t)) overlap += 1;
     }
     const minSize = Math.min(cTokens.size, itemTokens.size);
-    if (minSize > 0 && overlap / minSize >= 0.6) {
-      const timeDiff = Math.abs(candidate.timestamp - item.timestamp);
-      if (timeDiff <= 36 * 3600 * 1000) return true;
-      if (overlap / minSize >= 0.75) return true;
+    const ratio = minSize > 0 ? overlap / minSize : 0;
+    const unionSize = cTokens.size + itemTokens.size - overlap;
+    const jaccard = unionSize > 0 ? overlap / unionSize : 0;
+    const timeDiff = Math.abs((candidate.timestamp || 0) - (item.timestamp || 0));
+
+    if (
+      (overlap >= 3 && ratio >= 0.6 && timeDiff <= 48 * 3600 * 1000) ||
+      (overlap >= 4 && jaccard >= 0.5)
+    ) {
+      return i;
     }
   }
-  return false;
+  return -1;
+}
+
+export function isDuplicateHeadline(candidate, existingList, club = null) {
+  return findDuplicateClusterIndex(candidate, existingList, club) !== -1;
 }
