@@ -671,11 +671,7 @@ export default function LiveScoreboard({
               <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-white font-bold text-[11px] tracking-wide">
                 {isDayAfterMatch ? "FULL-TIME • YESTERDAY" : "FULL-TIME"}
               </span>
-            ) : (
-              <span className="px-2.5 py-1 rounded-full bg-white/10 border border-white/20 text-white font-bold text-[11px] tracking-wide">
-                UPCOMING
-              </span>
-            )}
+            ) : null}
 
             <span
               className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${

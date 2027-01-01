@@ -640,21 +640,15 @@ export default function FixturesTimelineRail({
                                   >
                                     {shortTime}
                                   </div>
-                                  <div
-                                    className={`inline-flex items-center justify-end gap-1 text-[9px] font-mono uppercase tracking-wider mt-1 ${
-                                      isNextUp ? "text-[#D2F865]" : "text-[#8A8D96]"
-                                    }`}
-                                  >
-                                    <span
-                                      className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                        isNextUp
-                                          ? "bg-[#D2F865] shadow-[0_0_8px_rgba(210,248,101,0.7)]"
-                                          : "bg-[#D2F865]/75"
-                                      }`}
-                                      aria-hidden="true"
-                                    />
-                                    <span>{isNextUp ? "Next" : "Upcoming"}</span>
-                                  </div>
+                                  {isNextUp && (
+                                    <div className="inline-flex items-center justify-end gap-1 text-[9px] font-mono uppercase tracking-wider mt-1 text-[#D2F865]">
+                                      <span
+                                        className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#D2F865] shadow-[0_0_8px_rgba(210,248,101,0.7)]"
+                                        aria-hidden="true"
+                                      />
+                                      <span>Next</span>
+                                    </div>
+                                  )}
                                 </div>
                               </div>
                             </button>
