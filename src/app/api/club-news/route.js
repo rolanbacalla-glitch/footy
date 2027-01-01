@@ -187,7 +187,9 @@ export async function GET(request) {
         ...feedInfo,
       };
     }
-    const matched = items.filter((item) => isRelevantStory(item, club));
+    const matched = items.filter(
+      (item) => isRelevantStory(item, club) && (item.sourceTier || 4) <= 2
+    );
     return {
       id: meta.id,
       feedGroup: meta.feedGroup,
@@ -199,7 +201,10 @@ export async function GET(request) {
     };
   });
 
-  const relevantItems = allItems.filter((item) => isRelevantStory(item, club));
+  // Strictly display only Tier 1 (official club & primary broadcasters/broadsheets) and Tier 2 (established press).
+  const relevantItems = allItems.filter(
+    (item) => isRelevantStory(item, club) && (item.sourceTier || 4) <= 2
+  );
 
   for (const item of relevantItems) {
     item.importanceScore = computeImportanceScore(item, club, now);
@@ -233,9 +238,9 @@ export async function GET(request) {
           url: item.url,
           feedId: item.feedId,
           sourceTier: item.sourceTier || 4,
-          tierLabel: item.tierLabel || "Other Source",
-          shortTier: item.shortTier || "Other",
-          trustGroup: item.trustGroup || "aggregator",
+          tierLabel: item.tierLabel || "",
+          shortTier: item.shortTier || "",
+          trustGroup: item.trustGroup || "tier2",
           publishedAt: item.publishedAt,
         });
         parent.corroborationCount = 1 + parent.corroboratedBy.length;
@@ -370,9 +375,9 @@ export async function GET(request) {
         publisher: key,
         count: 1,
         sourceTier: a.sourceTier || 4,
-        tierLabel: a.tierLabel || "Other Source",
-        shortTier: a.shortTier || "Other",
-        trustGroup: a.trustGroup || "aggregator",
+        tierLabel: a.tierLabel || "",
+        shortTier: a.shortTier || "",
+        trustGroup: a.trustGroup || "tier2",
       });
     }
   }
@@ -383,10 +388,6 @@ export async function GET(request) {
 
   const sourceSummary = {
     totalMatched: deduped.length,
-    majorCount: deduped.filter((a) => a.sourceTier === 1).length,
-    pressCount: deduped.filter((a) => a.sourceTier === 2).length,
-    opinionCount: deduped.filter((a) => a.sourceTier === 3).length,
-    aggregatorCount: deduped.filter((a) => a.sourceTier >= 4).length,
     corroboratedStories: deduped.filter((a) => (a.corroborationCount || 1) >= 2).length,
     topPublishers,
   };

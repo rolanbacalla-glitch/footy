@@ -7,9 +7,7 @@ import {
   AlertCircle,
   Play,
   Newspaper,
-  ShieldCheck,
   CheckCircle2,
-  ChevronDown,
 } from "lucide-react";
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
 import { extractEntityLinks } from "../../lib/tacticalInsights";
@@ -123,13 +121,6 @@ function getContentTagAccentClass(contentTag, category) {
   }
 }
 
-function getTierCueClass(tier) {
-  if (tier === 1) return "text-[#D2F865]/85";
-  if (tier === 2) return "text-[#8DA2F8]/85";
-  if (tier === 3) return "text-[#E09F7D]/85";
-  return "text-[#6F727C]";
-}
-
 function ArticleThumbnail({
   article,
   clubInfo,
@@ -215,8 +206,6 @@ function ArticleThumbnail({
 function ArticleMetaLine({ article, nowMs, showAuthor = false }) {
   const tagLabel = article.contentTag || article.categoryLabel || "Club Update";
   const tagColor = getContentTagAccentClass(article.contentTag, article.category);
-  const shortTier = article.shortTier || (article.sourceTier === 1 ? "Major" : article.sourceTier === 2 ? "Press" : "");
-  const tierColor = getTierCueClass(article.sourceTier);
 
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#8A8D96] leading-snug">
@@ -224,20 +213,9 @@ function ArticleMetaLine({ article, nowMs, showAuthor = false }) {
       <span aria-hidden="true" className="text-white/20">
         ·
       </span>
-      <span
-        className="text-[#C8CBD2] font-medium truncate max-w-[180px]"
-        title={article.tierLabel || undefined}
-      >
+      <span className="text-[#C8CBD2] font-medium truncate max-w-[180px]">
         {article.publisher}
       </span>
-      {shortTier && shortTier !== tagLabel && (
-        <span
-          className={`text-[11px] font-medium ${tierColor}`}
-          title={article.tierLabel || undefined}
-        >
-          {shortTier}
-        </span>
-      )}
       {showAuthor && article.author && (
         <>
           <span aria-hidden="true" className="text-white/20 hidden sm:inline">
@@ -396,8 +374,6 @@ export default function ClubNewsView({
   const [selectedFeed, setSelectedFeed] = useState("all");
   const [selectedTopic, setSelectedTopic] = useState("all");
   const [sortMode, setSortMode] = useState("top");
-  const [majorPressOnly, setMajorPressOnly] = useState(false);
-  const [showRankingInfo, setShowRankingInfo] = useState(false);
   const [nowMs, setNowMs] = useState(0);
 
   const wireRef = useRef(null);
@@ -514,14 +490,10 @@ export default function ClubNewsView({
         ? allArticles
         : payload?.bySource?.[selectedFeed] || [];
 
-    const byTrust = majorPressOnly
-      ? base.filter((article) => (article.sourceTier || 4) <= 2)
-      : base;
-
     const byTopic =
       selectedTopic === "all"
-        ? byTrust
-        : byTrust.filter((article) => article.category === selectedTopic);
+        ? base
+        : base.filter((article) => article.category === selectedTopic);
 
     const sorted = [...byTopic];
     if (sortMode === "latest") {
@@ -534,27 +506,9 @@ export default function ClubNewsView({
       );
     }
     return sorted;
-  }, [allArticles, payload, selectedFeed, selectedTopic, sortMode, majorPressOnly]);
+  }, [allArticles, payload, selectedFeed, selectedTopic, sortMode]);
 
-  const hiddenByFilterCount = useMemo(() => {
-    if (!majorPressOnly) return 0;
-    const base =
-      selectedFeed === "all"
-        ? allArticles
-        : payload?.bySource?.[selectedFeed] || [];
-    const byTopic =
-      selectedTopic === "all"
-        ? base
-        : base.filter((article) => article.category === selectedTopic);
-    return byTopic.filter((article) => (article.sourceTier || 4) > 2).length;
-  }, [allArticles, payload, selectedFeed, selectedTopic, majorPressOnly]);
-
-  const topStoriesPool = useMemo(() => {
-    const stories = payload?.topStories || [];
-    return majorPressOnly
-      ? stories.filter((s) => (s.sourceTier || 4) <= 2)
-      : stories;
-  }, [payload, majorPressOnly]);
+  const topStoriesPool = useMemo(() => payload?.topStories || [], [payload]);
 
   const showTopShowcase =
     selectedFeed === "all" &&
@@ -640,26 +594,7 @@ export default function ClubNewsView({
             size="sm"
           />
 
-          <div className="flex flex-wrap items-center gap-2.5 ml-auto">
-            <button
-              type="button"
-              onClick={() => setMajorPressOnly((prev) => !prev)}
-              aria-pressed={majorPressOnly}
-              className={`min-h-[30px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                majorPressOnly
-                  ? "bg-[#D2F865]/15 border-[#D2F865]/40 text-[#D2F865]"
-                  : "bg-white/[0.03] border-white/[0.08] text-[#B7BAC3] hover:text-white hover:bg-white/[0.07]"
-              }`}
-              title="Show only official club, major outlet, and established press stories"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Major &amp; press only</span>
-              {majorPressOnly && hiddenByFilterCount > 0 && (
-                <span className="font-mono text-[10px] text-[#D2F865]/80">
-                  (-{hiddenByFilterCount})
-                </span>
-              )}
-            </button>
+          <div className="flex items-center gap-3 ml-auto">
             {selectedFeed === "all" && (
               <SlidingSegmentedTabs
                 tabs={SORT_TABS}
@@ -721,7 +656,6 @@ export default function ClubNewsView({
             onClick={() => {
               setSelectedFeed("all");
               setSelectedTopic("all");
-              setMajorPressOnly(false);
             }}
             className="mt-2 inline-flex items-center px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.1] text-xs font-medium text-[#D2F865] transition-colors cursor-pointer"
           >
@@ -741,7 +675,7 @@ export default function ClubNewsView({
               Top Stories
             </h2>
             <span className="text-xs text-[#6F727C] tabular-nums">
-              Tier 1 &amp; 2 reporting prioritized · multi-source coverage boosted
+              Ranked by club relevance, multi-source coverage &amp; recency
             </span>
           </div>
 
@@ -1112,79 +1046,29 @@ export default function ClubNewsView({
             </p>
           </div>
 
-          {/* Live Sources & Transparency */}
-          <div className="kpi-deck-card p-5 space-y-3.5">
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
-              <h3 className="font-display text-sm font-semibold text-white">
-                Sources & Transparency
-              </h3>
-              <ShieldCheck className="w-4 h-4 text-[#D2F865]/80 shrink-0" aria-hidden="true" />
-            </div>
-
-            {payload?.sourceSummary && (
-              <div className="grid grid-cols-2 gap-2 text-[11px] pb-2 border-b border-white/[0.06]">
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#8A8D96]">Major (T1)</span>
-                  <span className="font-mono tabular-nums text-[#D2F865]">
-                    {payload.sourceSummary.majorCount ?? 0}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#8A8D96]">Press (T2)</span>
-                  <span className="font-mono tabular-nums text-[#8DA2F8]">
-                    {payload.sourceSummary.pressCount}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#8A8D96]">Opinion/Rumor</span>
-                  <span className="font-mono tabular-nums text-[#E09F7D]">
-                    {payload.sourceSummary.opinionCount + payload.sourceSummary.aggregatorCount}
-                  </span>
-                </div>
-                <div className="flex justify-between gap-2">
-                  <span className="text-[#8A8D96]">Corroborated</span>
-                  <span className="font-mono tabular-nums text-white">
-                    {payload.sourceSummary.corroboratedStories}
-                  </span>
-                </div>
-              </div>
-            )}
-
+          {/* Live News Sources */}
+          <div className="kpi-deck-card p-5 space-y-3">
+            <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.06]">
+              News Sources
+            </h3>
             <div className="divide-y divide-white/[0.06]">
               {(
                 payload?.sourcesStatus || [
-                  { id: "espn", name: "ESPN", ok: true, shortTier: "Major", tier: 1 },
-                  { id: "bbc-sport", name: "BBC Sport", ok: true, shortTier: "Major", tier: 1 },
-                  { id: "bbc-sport-pl", name: "BBC Sport PL", ok: true, shortTier: "Major", tier: 1 },
-                  { id: "independent-pl", name: "The Independent", ok: true, shortTier: "Press", tier: 2 },
-                  { id: "evening-standard", name: "Evening Standard", ok: true, shortTier: "Press", tier: 2 },
-                  { id: "football365", name: "Football365", ok: true, shortTier: "Opinion", tier: 3 },
-                  { id: "google-news", name: "Press Wire", ok: true, shortTier: "Wire", tier: 0 },
+                  { id: "espn", name: "ESPN", ok: true },
+                  { id: "bbc-sport", name: "BBC Sport", ok: true },
+                  { id: "bbc-sport-pl", name: "BBC Sport PL", ok: true },
+                  { id: "independent-pl", name: "The Independent", ok: true },
+                  { id: "evening-standard", name: "Evening Standard", ok: true },
+                  { id: "google-news", name: "Press Wire", ok: true },
                 ]
               ).map((s) => (
                 <div
                   key={s.id}
                   className="py-2 first:pt-0.5 last:pb-0.5 flex items-center justify-between gap-2 text-xs"
                 >
-                  <div className="min-w-0">
-                    <span className="text-white font-medium truncate block">
-                      {s.name}
-                    </span>
-                    <span
-                      className={`text-[10px] ${
-                        s.tier === 1
-                          ? "text-[#D2F865]/75"
-                          : s.tier === 2
-                          ? "text-[#8DA2F8]/75"
-                          : s.tier === 3
-                          ? "text-[#E09F7D]/75"
-                          : "text-[#6F727C]"
-                      }`}
-                    >
-                      {s.shortTier || s.tierLabel || "Feed"}
-                      {s.role ? ` · ${s.role}` : ""}
-                    </span>
-                  </div>
+                  <span className="text-white font-medium truncate">
+                    {s.name}
+                  </span>
                   <span
                     className={`font-mono text-[11px] tabular-nums shrink-0 ${
                       s.ok ? "text-[#8A8D96]" : "text-[#F26E7C]"
@@ -1192,51 +1076,16 @@ export default function ClubNewsView({
                   >
                     {s.ok
                       ? typeof s.count === "number"
-                        ? `${s.count}${
-                            typeof s.withImages === "number" && s.count > 0
-                              ? ` (${s.withImages} img)`
-                              : ""
-                          }`
+                        ? `${s.count} matched`
                         : "Synced"
                       : "Down"}
                   </span>
                 </div>
               ))}
             </div>
-
-            <div className="pt-2 border-t border-white/[0.06]">
-              <button
-                type="button"
-                onClick={() => setShowRankingInfo((prev) => !prev)}
-                className="w-full flex items-center justify-between gap-2 text-[11px] font-medium text-[#B7BAC3] hover:text-white transition-colors cursor-pointer"
-              >
-                <span>How stories are ranked</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 transition-transform ${
-                    showRankingInfo ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-              {showRankingInfo && (
-                <div className="mt-2 space-y-1.5 text-[11px] text-[#8A8D96] leading-relaxed">
-                  <p>
-                    <span className="text-[#D2F865]">Tier 1 (Club &amp; Major Outlets):</span>{" "}
-                    Official club sites, BBC Sport, ESPN, Sky Sports, The Athletic, Guardian, Telegraph, Times, and Reuters rank first.
-                  </p>
-                  <p>
-                    <span className="text-[#8DA2F8]">Tier 2 (Established Press):</span>{" "}
-                    The Independent, Evening Standard, and major regional papers complement breaking coverage.
-                  </p>
-                  <p>
-                    <span className="text-[#E09F7D]">Tier 3/4 (Opinion &amp; Aggregators):</span>{" "}
-                    Football365, tabloids, and rumor blogs are labeled separately and kept out of Top Stories when major or press reporting exists.
-                  </p>
-                  <p>
-                    Matching headlines from independent publishers are grouped under <span className="text-[#C8CBD2]">Also reported by</span> and boosted. No AI rewriting is applied; every link opens the original publisher.
-                  </p>
-                </div>
-              )}
-            </div>
+            <p className="text-[11px] text-[#6F727C] leading-relaxed pt-2 border-t border-white/[0.06]">
+              Headlines refresh every 3 minutes from club feeds, BBC Sport, ESPN, The Independent, Evening Standard, and UK press wires. Article links open directly on the publisher site.
+            </p>
           </div>
         </aside>
       </div>

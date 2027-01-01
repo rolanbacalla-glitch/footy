@@ -52,14 +52,6 @@ export function getNewsSourcesForClub(teamId) {
       url: "https://feeds.bbci.co.uk/sport/football/premier-league/rss.xml",
     },
     {
-      id: "football365",
-      feedGroup: "editorial",
-      name: "Football365",
-      kind: "rss",
-      matchClubStrict: true,
-      url: "https://www.football365.com/feed",
-    },
-    {
       id: "independent-pl",
       feedGroup: "editorial",
       name: "The Independent",
@@ -344,57 +336,49 @@ export function getSourceFeedMetadata(feedId) {
     case "bbc-sport":
       return {
         tier: 1,
-        tierLabel: "Tier 1 · Major Outlet",
-        shortTier: "Major",
-        trustGroup: "major",
+        tierLabel: "",
+        shortTier: "",
+        trustGroup: "tier1",
         role: "Club RSS feed",
       };
     case "bbc-sport-pl":
       return {
         tier: 1,
-        tierLabel: "Tier 1 · Major Outlet",
-        shortTier: "Major",
-        trustGroup: "major",
+        tierLabel: "",
+        shortTier: "",
+        trustGroup: "tier1",
         role: "Premier League RSS",
       };
     case "espn":
       return {
         tier: 1,
-        tierLabel: "Tier 1 · Major Outlet",
-        shortTier: "Major",
-        trustGroup: "major",
+        tierLabel: "",
+        shortTier: "",
+        trustGroup: "tier1",
         role: "Structured JSON feed",
       };
     case "independent-pl":
       return {
         tier: 2,
-        tierLabel: "Tier 2 · Press",
-        shortTier: "Press",
-        trustGroup: "press",
+        tierLabel: "",
+        shortTier: "",
+        trustGroup: "tier2",
         role: "National press RSS",
       };
     case "evening-standard":
       return {
         tier: 2,
-        tierLabel: "Tier 2 · Press",
-        shortTier: "Press",
-        trustGroup: "press",
+        tierLabel: "",
+        shortTier: "",
+        trustGroup: "tier2",
         role: "London press RSS",
-      };
-    case "football365":
-      return {
-        tier: 3,
-        tierLabel: "Tier 3 · Opinion/Rumor",
-        shortTier: "Opinion",
-        trustGroup: "opinion",
-        role: "Editorial & rumor blog",
       };
     case "google-news":
     default:
       return {
         tier: 0,
-        tierLabel: "Mixed · Per Publisher",
-        shortTier: "Wire",
+        tierLabel: "",
+        shortTier: "",
         trustGroup: "mixed",
         role: "Multi-publisher wire",
       };
@@ -407,26 +391,26 @@ export function getSourceMeta(publisher, feedId) {
   if (feedId === "bbc-sport" || feedId === "bbc-sport-pl" || feedId === "espn") {
     return {
       tier: 1,
-      tierLabel: "Tier 1 · Major Outlet",
-      shortTier: "Major",
-      trustGroup: "major",
+      tierLabel: "",
+      shortTier: "",
+      trustGroup: "tier1",
       isOfficialClub: false,
     };
   }
   if (feedId === "independent-pl" || feedId === "evening-standard") {
     return {
       tier: 2,
-      tierLabel: "Tier 2 · Press",
-      shortTier: "Press",
-      trustGroup: "press",
+      tierLabel: "",
+      shortTier: "",
+      trustGroup: "tier2",
       isOfficialClub: false,
     };
   }
   if (feedId === "football365") {
     return {
       tier: 3,
-      tierLabel: "Tier 3 · Opinion/Rumor",
-      shortTier: "Opinion",
+      tierLabel: "",
+      shortTier: "",
       trustGroup: "opinion",
       isOfficialClub: false,
     };
@@ -436,34 +420,34 @@ export function getSourceMeta(publisher, feedId) {
     return {
       tier: 1,
       tierLabel: "Official Club",
-      shortTier: "Official",
-      trustGroup: "major",
+      shortTier: "",
+      trustGroup: "tier1",
       isOfficialClub: true,
     };
   }
   if (TIER1_PUBLISHERS.test(pub)) {
     return {
       tier: 1,
-      tierLabel: "Tier 1 · Major Outlet",
-      shortTier: "Major",
-      trustGroup: "major",
+      tierLabel: "",
+      shortTier: "",
+      trustGroup: "tier1",
       isOfficialClub: false,
     };
   }
   if (TIER2_PUBLISHERS.test(pub)) {
     return {
       tier: 2,
-      tierLabel: "Tier 2 · Press",
-      shortTier: "Press",
-      trustGroup: "press",
+      tierLabel: "",
+      shortTier: "",
+      trustGroup: "tier2",
       isOfficialClub: false,
     };
   }
   if (TIER3_OPINION_PUBLISHERS.test(pub)) {
     return {
       tier: 3,
-      tierLabel: "Tier 3 · Opinion/Rumor",
-      shortTier: "Opinion",
+      tierLabel: "",
+      shortTier: "",
       trustGroup: "opinion",
       isOfficialClub: false,
     };
@@ -471,8 +455,8 @@ export function getSourceMeta(publisher, feedId) {
   if (TIER4_AGGREGATOR_PUBLISHERS.test(pub)) {
     return {
       tier: 4,
-      tierLabel: "Aggregator",
-      shortTier: "Aggregator",
+      tierLabel: "",
+      shortTier: "",
       trustGroup: "aggregator",
       isOfficialClub: false,
     };
@@ -480,8 +464,8 @@ export function getSourceMeta(publisher, feedId) {
 
   return {
     tier: 4,
-    tierLabel: "Other Source",
-    shortTier: "Other",
+    tierLabel: "",
+    shortTier: "",
     trustGroup: "aggregator",
     isOfficialClub: false,
   };
