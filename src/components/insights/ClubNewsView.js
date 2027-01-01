@@ -104,7 +104,7 @@ function getContentTagAccentClass(contentTag, category) {
       return "text-[#E09F7D]";
     case "Video":
       return "text-[#63B3BF]";
-    case "Unverified":
+    case "Aggregator":
       return "text-[#8A8D96]";
     default:
       break;
@@ -215,7 +215,7 @@ function ArticleThumbnail({
 function ArticleMetaLine({ article, nowMs, showAuthor = false }) {
   const tagLabel = article.contentTag || article.categoryLabel || "Club Update";
   const tagColor = getContentTagAccentClass(article.contentTag, article.category);
-  const shortTier = article.shortTier || (article.sourceTier === 1 ? "Verified" : article.sourceTier === 2 ? "Press" : "");
+  const shortTier = article.shortTier || (article.sourceTier === 1 ? "Major" : article.sourceTier === 2 ? "Press" : "");
   const tierColor = getTierCueClass(article.sourceTier);
 
   return (
@@ -396,7 +396,7 @@ export default function ClubNewsView({
   const [selectedFeed, setSelectedFeed] = useState("all");
   const [selectedTopic, setSelectedTopic] = useState("all");
   const [sortMode, setSortMode] = useState("top");
-  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [majorPressOnly, setMajorPressOnly] = useState(false);
   const [showRankingInfo, setShowRankingInfo] = useState(false);
   const [nowMs, setNowMs] = useState(0);
 
@@ -514,7 +514,7 @@ export default function ClubNewsView({
         ? allArticles
         : payload?.bySource?.[selectedFeed] || [];
 
-    const byTrust = verifiedOnly
+    const byTrust = majorPressOnly
       ? base.filter((article) => (article.sourceTier || 4) <= 2)
       : base;
 
@@ -534,10 +534,10 @@ export default function ClubNewsView({
       );
     }
     return sorted;
-  }, [allArticles, payload, selectedFeed, selectedTopic, sortMode, verifiedOnly]);
+  }, [allArticles, payload, selectedFeed, selectedTopic, sortMode, majorPressOnly]);
 
-  const hiddenByVerifiedCount = useMemo(() => {
-    if (!verifiedOnly) return 0;
+  const hiddenByFilterCount = useMemo(() => {
+    if (!majorPressOnly) return 0;
     const base =
       selectedFeed === "all"
         ? allArticles
@@ -547,14 +547,14 @@ export default function ClubNewsView({
         ? base
         : base.filter((article) => article.category === selectedTopic);
     return byTopic.filter((article) => (article.sourceTier || 4) > 2).length;
-  }, [allArticles, payload, selectedFeed, selectedTopic, verifiedOnly]);
+  }, [allArticles, payload, selectedFeed, selectedTopic, majorPressOnly]);
 
   const topStoriesPool = useMemo(() => {
     const stories = payload?.topStories || [];
-    return verifiedOnly
+    return majorPressOnly
       ? stories.filter((s) => (s.sourceTier || 4) <= 2)
       : stories;
-  }, [payload, verifiedOnly]);
+  }, [payload, majorPressOnly]);
 
   const showTopShowcase =
     selectedFeed === "all" &&
@@ -643,20 +643,20 @@ export default function ClubNewsView({
           <div className="flex flex-wrap items-center gap-2.5 ml-auto">
             <button
               type="button"
-              onClick={() => setVerifiedOnly((prev) => !prev)}
-              aria-pressed={verifiedOnly}
+              onClick={() => setMajorPressOnly((prev) => !prev)}
+              aria-pressed={majorPressOnly}
               className={`min-h-[30px] inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                verifiedOnly
+                majorPressOnly
                   ? "bg-[#D2F865]/15 border-[#D2F865]/40 text-[#D2F865]"
                   : "bg-white/[0.03] border-white/[0.08] text-[#B7BAC3] hover:text-white hover:bg-white/[0.07]"
               }`}
-              title="Show only Tier 1 Official/Verified and Tier 2 Established Press stories"
+              title="Show only official club, major outlet, and established press stories"
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-              <span>Verified only</span>
-              {verifiedOnly && hiddenByVerifiedCount > 0 && (
+              <span>Major &amp; press only</span>
+              {majorPressOnly && hiddenByFilterCount > 0 && (
                 <span className="font-mono text-[10px] text-[#D2F865]/80">
-                  (-{hiddenByVerifiedCount})
+                  (-{hiddenByFilterCount})
                 </span>
               )}
             </button>
@@ -721,7 +721,7 @@ export default function ClubNewsView({
             onClick={() => {
               setSelectedFeed("all");
               setSelectedTopic("all");
-              setVerifiedOnly(false);
+              setMajorPressOnly(false);
             }}
             className="mt-2 inline-flex items-center px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.1] text-xs font-medium text-[#D2F865] transition-colors cursor-pointer"
           >
@@ -741,7 +741,7 @@ export default function ClubNewsView({
               Top Stories
             </h2>
             <span className="text-xs text-[#6F727C] tabular-nums">
-              Tier 1 & 2 verified facts prioritized · corroboration boosted
+              Tier 1 &amp; 2 reporting prioritized · multi-source coverage boosted
             </span>
           </div>
 
@@ -1124,9 +1124,9 @@ export default function ClubNewsView({
             {payload?.sourceSummary && (
               <div className="grid grid-cols-2 gap-2 text-[11px] pb-2 border-b border-white/[0.06]">
                 <div className="flex justify-between gap-2">
-                  <span className="text-[#8A8D96]">Verified (T1)</span>
+                  <span className="text-[#8A8D96]">Major (T1)</span>
                   <span className="font-mono tabular-nums text-[#D2F865]">
-                    {payload.sourceSummary.verifiedCount}
+                    {payload.sourceSummary.majorCount ?? 0}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -1153,9 +1153,9 @@ export default function ClubNewsView({
             <div className="divide-y divide-white/[0.06]">
               {(
                 payload?.sourcesStatus || [
-                  { id: "espn", name: "ESPN", ok: true, shortTier: "Verified", tier: 1 },
-                  { id: "bbc-sport", name: "BBC Sport", ok: true, shortTier: "Verified", tier: 1 },
-                  { id: "bbc-sport-pl", name: "BBC Sport PL", ok: true, shortTier: "Verified", tier: 1 },
+                  { id: "espn", name: "ESPN", ok: true, shortTier: "Major", tier: 1 },
+                  { id: "bbc-sport", name: "BBC Sport", ok: true, shortTier: "Major", tier: 1 },
+                  { id: "bbc-sport-pl", name: "BBC Sport PL", ok: true, shortTier: "Major", tier: 1 },
                   { id: "independent-pl", name: "The Independent", ok: true, shortTier: "Press", tier: 2 },
                   { id: "evening-standard", name: "Evening Standard", ok: true, shortTier: "Press", tier: 2 },
                   { id: "football365", name: "Football365", ok: true, shortTier: "Opinion", tier: 3 },
@@ -1220,7 +1220,7 @@ export default function ClubNewsView({
               {showRankingInfo && (
                 <div className="mt-2 space-y-1.5 text-[11px] text-[#8A8D96] leading-relaxed">
                   <p>
-                    <span className="text-[#D2F865]">Tier 1 (Official & Verified):</span>{" "}
+                    <span className="text-[#D2F865]">Tier 1 (Club &amp; Major Outlets):</span>{" "}
                     Official club sites, BBC Sport, ESPN, Sky Sports, The Athletic, Guardian, Telegraph, Times, and Reuters rank first.
                   </p>
                   <p>
@@ -1228,8 +1228,8 @@ export default function ClubNewsView({
                     The Independent, Evening Standard, and major regional papers complement breaking coverage.
                   </p>
                   <p>
-                    <span className="text-[#E09F7D]">Tier 3/4 (Opinion & Aggregators):</span>{" "}
-                    Football365, tabloids, and rumor blogs are labeled separately and kept out of Top Stories when verified reporting exists.
+                    <span className="text-[#E09F7D]">Tier 3/4 (Opinion &amp; Aggregators):</span>{" "}
+                    Football365, tabloids, and rumor blogs are labeled separately and kept out of Top Stories when major or press reporting exists.
                   </p>
                   <p>
                     Matching headlines from independent publishers are grouped under <span className="text-[#C8CBD2]">Also reported by</span> and boosted. No AI rewriting is applied; every link opens the original publisher.

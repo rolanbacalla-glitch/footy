@@ -4,7 +4,7 @@ import { PREMIER_LEAGUE_MANAGERS } from "../../../data/premierLeagueManagers";
 import { extractPreferredDarkLogo } from "../../../lib/clubCrest";
 
 /**
- * Authoritative Multi-Club Live Sports Intelligence Engine
+ * Multi-Club Live Sports Intelligence Engine
  * Fetches real-time feeds from ESPN Sports API
  * Zero synthetic or fabricated mock data.
  * Accepts ?teamId=... parameter (defaults to Liverpool 364)
@@ -522,7 +522,7 @@ export async function GET(request) {
   let liveNextEvent = null;
   let liveRoster = [];
   let clubNewsHeadline = null;
-  let dataSource = "espn_verified_live";
+  let dataSource = "espn_live";
 
   try {
     const [standingsRes, teamRes, rosterRes, newsRes, ...scoreboardResults] = await Promise.allSettled([
@@ -591,7 +591,7 @@ export async function GET(request) {
       standingsEntries = data.children?.[0]?.standings?.entries || [];
     }
 
-    // 3. Live Verified Roster
+    // 3. Live Roster
     if (rosterRes.status === "fulfilled" && rosterRes.value.ok) {
       const rosterData = await rosterRes.value.json();
       liveRoster = (rosterData.athletes || []).map((a) => ({
@@ -935,8 +935,8 @@ export async function GET(request) {
   }
 
   return Response.json({
-    verifiedAt: new Date().toISOString(),
-    status: "LIVE_VERIFIED",
+    syncedAt: new Date().toISOString(),
+    status: "LIVE",
     source: dataSource,
     teamId,
     clubName: clubInfo.name,

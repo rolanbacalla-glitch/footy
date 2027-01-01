@@ -344,25 +344,25 @@ export function getSourceFeedMetadata(feedId) {
     case "bbc-sport":
       return {
         tier: 1,
-        tierLabel: "Tier 1 · Verified",
-        shortTier: "Verified",
-        trustGroup: "verified",
+        tierLabel: "Tier 1 · Major Outlet",
+        shortTier: "Major",
+        trustGroup: "major",
         role: "Club RSS feed",
       };
     case "bbc-sport-pl":
       return {
         tier: 1,
-        tierLabel: "Tier 1 · Verified",
-        shortTier: "Verified",
-        trustGroup: "verified",
+        tierLabel: "Tier 1 · Major Outlet",
+        shortTier: "Major",
+        trustGroup: "major",
         role: "Premier League RSS",
       };
     case "espn":
       return {
         tier: 1,
-        tierLabel: "Tier 1 · Verified",
-        shortTier: "Verified",
-        trustGroup: "verified",
+        tierLabel: "Tier 1 · Major Outlet",
+        shortTier: "Major",
+        trustGroup: "major",
         role: "Structured JSON feed",
       };
     case "independent-pl":
@@ -407,9 +407,9 @@ export function getSourceMeta(publisher, feedId) {
   if (feedId === "bbc-sport" || feedId === "bbc-sport-pl" || feedId === "espn") {
     return {
       tier: 1,
-      tierLabel: "Tier 1 · Verified",
-      shortTier: "Verified",
-      trustGroup: "verified",
+      tierLabel: "Tier 1 · Major Outlet",
+      shortTier: "Major",
+      trustGroup: "major",
       isOfficialClub: false,
     };
   }
@@ -437,16 +437,16 @@ export function getSourceMeta(publisher, feedId) {
       tier: 1,
       tierLabel: "Official Club",
       shortTier: "Official",
-      trustGroup: "verified",
+      trustGroup: "major",
       isOfficialClub: true,
     };
   }
   if (TIER1_PUBLISHERS.test(pub)) {
     return {
       tier: 1,
-      tierLabel: "Tier 1 · Verified",
-      shortTier: "Verified",
-      trustGroup: "verified",
+      tierLabel: "Tier 1 · Major Outlet",
+      shortTier: "Major",
+      trustGroup: "major",
       isOfficialClub: false,
     };
   }
@@ -471,7 +471,7 @@ export function getSourceMeta(publisher, feedId) {
   if (TIER4_AGGREGATOR_PUBLISHERS.test(pub)) {
     return {
       tier: 4,
-      tierLabel: "Unverified Aggregator",
+      tierLabel: "Aggregator",
       shortTier: "Aggregator",
       trustGroup: "aggregator",
       isOfficialClub: false,
@@ -480,8 +480,8 @@ export function getSourceMeta(publisher, feedId) {
 
   return {
     tier: 4,
-    tierLabel: "Unverified Source",
-    shortTier: "Unverified",
+    tierLabel: "Other Source",
+    shortTier: "Other",
     trustGroup: "aggregator",
     isOfficialClub: false,
   };
@@ -561,7 +561,7 @@ export function getContentTag(article, sourceMeta) {
   }
 
   if (meta.trustGroup === "aggregator") {
-    return isOpinionHeadline ? "Opinion" : "Unverified";
+    return isOpinionHeadline ? "Opinion" : "Aggregator";
   }
 
   if (meta.trustGroup === "opinion" || isOpinionHeadline) {

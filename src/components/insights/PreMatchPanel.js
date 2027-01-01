@@ -104,7 +104,7 @@ function buildDynamicPhases(venue, capacity, mainStand, anthem, manager, kickoff
       headline: "Official Team Sheets Exchanged",
       summary: "Official starting XIs and substitutes benches submitted to match officials and published to the live feed.",
       details: [
-        "Confirmed starting line-ups verified and published in the Confirmed XI panel",
+        "Starting line-ups published in the Confirmed XI panel",
         "Substitutes benches and official formations locked into match protocol",
         "Pre-match tactical shapes ready for kick-off",
       ],

@@ -233,8 +233,8 @@ export async function GET(request) {
           url: item.url,
           feedId: item.feedId,
           sourceTier: item.sourceTier || 4,
-          tierLabel: item.tierLabel || "Unverified Source",
-          shortTier: item.shortTier || "Unverified",
+          tierLabel: item.tierLabel || "Other Source",
+          shortTier: item.shortTier || "Other",
           trustGroup: item.trustGroup || "aggregator",
           publishedAt: item.publishedAt,
         });
@@ -289,7 +289,7 @@ export async function GET(request) {
   const usedIds = new Set();
   const publisherCounts = new Map();
 
-  // Pass 1: Fact-first Top Stories — Tier 1/2 verified/press with clean imagery (max 2 per publisher across all 4 slots).
+  // Pass 1: Major & press Top Stories — Tier 1/2 with clean imagery (max 2 per publisher across all 4 slots).
   for (const item of rankedArticles) {
     if (topStories.length >= 4) break;
     if (!item.imageUrl || item.isVideo || (item.sourceTier || 4) > 2) continue;
@@ -370,8 +370,8 @@ export async function GET(request) {
         publisher: key,
         count: 1,
         sourceTier: a.sourceTier || 4,
-        tierLabel: a.tierLabel || "Unverified Source",
-        shortTier: a.shortTier || "Unverified",
+        tierLabel: a.tierLabel || "Other Source",
+        shortTier: a.shortTier || "Other",
         trustGroup: a.trustGroup || "aggregator",
       });
     }
@@ -383,7 +383,7 @@ export async function GET(request) {
 
   const sourceSummary = {
     totalMatched: deduped.length,
-    verifiedCount: deduped.filter((a) => a.sourceTier === 1).length,
+    majorCount: deduped.filter((a) => a.sourceTier === 1).length,
     pressCount: deduped.filter((a) => a.sourceTier === 2).length,
     opinionCount: deduped.filter((a) => a.sourceTier === 3).length,
     aggregatorCount: deduped.filter((a) => a.sourceTier >= 4).length,
