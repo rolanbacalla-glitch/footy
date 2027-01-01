@@ -247,6 +247,22 @@
     radial-gradient(circle at 86% 12%, rgba(108, 146, 98, 0.44) 0%, rgba(70, 96, 65, 0.18) 48%, rgba(24, 26, 32, 0.95) 100%);
 }
 
+/* 7b. Unified Obsidian Telemetry Card (Restrained Matte Glass, Single-Elevation) */
+.kpi-deck-card {
+  position: relative;
+  background: linear-gradient(180deg, rgba(28, 30, 36, 0.92) 0%, rgba(20, 22, 27, 0.96) 100%);
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.18s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.kpi-deck-card:hover {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: linear-gradient(180deg, rgba(32, 34, 41, 0.94) 0%, rgba(22, 24, 30, 0.98) 100%);
+}
+
 /* Highlight card alias (replaces legacy crimson highlight with refined olive-lime glass) */
 .glass-crimson-card {
   position: relative;
@@ -343,6 +359,7 @@
   .glass-segmented,
   .apple-glass-hud,
   .stacked-kpi-card,
+  .kpi-deck-card,
   .glass-crimson-card {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
