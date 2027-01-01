@@ -1200,8 +1200,8 @@ export async function GET(request) {
     const selfL5 = parseLastFiveSeries(selfL5Entry, matchDateIso);
     const oppL5 = parseLastFiveSeries(oppL5Entry, matchDateIso);
 
-    const effectiveClubForm = clubForm.length > 0 ? clubForm : selfL5.form;
-    const effectiveClubXgTrend = clubXgTrend.length > 0 ? clubXgTrend : selfL5.xgTrend;
+    const effectiveClubForm = selfL5.form.length > 0 ? selfL5.form : clubForm;
+    const effectiveClubXgTrend = selfL5.xgTrend.length > 0 ? selfL5.xgTrend : clubXgTrend;
     const effectiveOppForm = oppL5.form;
     const effectiveOppXgTrend = oppL5.xgTrend;
 
@@ -1393,11 +1393,23 @@ export async function GET(request) {
           takeaway: `${clubInfo.name} execute ${clubInfo.tacticalStyle.toLowerCase()} against ${oppName}.`,
         },
         setPieces: null,
-        rest: {
-          home: isSelectedHome ? clubRest : oppL5.rest,
-          away: isSelectedHome ? oppL5.rest : clubRest,
-          flag: `${clubInfo.name} enter with full tactical preparation at ${matchVenue}.`,
-        },
+        rest: (() => {
+          const homeRest = isSelectedHome ? clubRest : oppL5.rest;
+          const awayRest = isSelectedHome ? oppL5.rest : clubRest;
+          let flag = `Match turnaround tracked at ${matchVenue}.`;
+          if (homeRest?.days != null && awayRest?.days != null) {
+            const diff = homeRest.days - awayRest.days;
+            if (diff === 0) {
+              flag = `Even ${homeRest.days}-day turnaround for both sides.`;
+            } else if (diff > 0) {
+              flag = `${homeInfo.name} have +${diff} extra recovery ${diff === 1 ? "day" : "days"} (${homeRest.days}d vs ${awayRest.days}d).`;
+            } else {
+              const absDiff = Math.abs(diff);
+              flag = `${awayInfo.name} have +${absDiff} extra recovery ${absDiff === 1 ? "day" : "days"} (${awayRest.days}d vs ${homeRest.days}d).`;
+            }
+          }
+          return { home: homeRest, away: awayRest, flag };
+        })(),
         officials: {
           referee: resolvedReferee,
           var: resolvedVar,

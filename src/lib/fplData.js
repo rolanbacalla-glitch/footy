@@ -12,6 +12,13 @@ let fixturesCache = { data: null, timestamp: 0 };
 
 function normalizeToken(value = "") {
   return String(value || "")
+    .replace(/[\u0131\u0130]/g, "i")
+    .replace(/\u00df/g, "ss")
+    .replace(/[\u00f8\u00d8]/g, "o")
+    .replace(/[\u0111\u0110]/g, "d")
+    .replace(/[\u0142\u0141]/g, "l")
+    .replace(/[\u00e6\u00c6]/g, "ae")
+    .replace(/[\u0153\u0152]/g, "oe")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
