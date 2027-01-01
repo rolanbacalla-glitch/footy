@@ -1,11 +1,14 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   X,
   Zap,
   HeartPulse,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import { computeTransparentRating } from "../../lib/tacticalInsights";
 
 // Tactical profiles and per-90 benchmark datasets for Liverpool FC squad
 export const PLAYER_PROFILES = {
@@ -347,16 +350,24 @@ function renderRadar(radarData = []) {
 }
 
 export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onClose }) {
-  const [liveDataState, setLiveDataState] = React.useState({ playerId: null, data: null });
+  const [liveDataState, setLiveDataState] = React.useState({ requestKey: null, data: null });
+  const clubId = String(selectedClub?.id || "364");
+  const requestKey = player?.id ? `${clubId}:${String(player.id)}` : null;
   const liveData =
-    player?.id && String(liveDataState.playerId) === String(player.id)
+    requestKey && liveDataState.requestKey === requestKey
       ? liveDataState.data
       : null;
-  const [isClosing, setIsClosing] = React.useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const [showRatingBreakdown, setShowRatingBreakdown] = useState(true);
   const clubName = selectedClub?.name || "Premier League Club";
   const managerName = selectedClub?.manager || "Head Coach";
   const tacticalStyle = selectedClub?.tacticalStyle || "High-intensity tactical system";
   const formation = selectedClub?.formation || "4-2-3-1";
+
+  const transparentRating = useMemo(
+    () => (player ? computeTransparentRating(player, liveData) : null),
+    [player, liveData]
+  );
 
   const handleClose = React.useCallback(() => {
     setIsClosing(true);
@@ -380,13 +391,20 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
   useEffect(() => {
     if (!isOpen || !player?.id) return;
     let cancelled = false;
-    const requestedId = String(player.id);
+    const activeKey = `${clubId}:${String(player.id)}`;
+    const params = new URLSearchParams({
+      playerId: String(player.id),
+      teamId: clubId,
+    });
+    if (player.name) {
+      params.set("playerName", String(player.name).slice(0, 64));
+    }
 
-    fetch(`/api/player-stats?playerId=${encodeURIComponent(requestedId)}`)
+    fetch(`/api/player-stats?${params.toString()}`)
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled && data) {
-          setLiveDataState({ playerId: requestedId, data });
+          setLiveDataState({ requestKey: activeKey, data });
         }
       })
       .catch((err) => {
@@ -396,7 +414,7 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
     return () => {
       cancelled = true;
     };
-  }, [isOpen, player?.id]);
+  }, [isOpen, player?.id, player?.name, clubId]);
 
   if (!isOpen || !player) return null;
 
@@ -494,6 +512,70 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
               </p>
             </div>
 
+            {transparentRating && (
+              <div className="mt-5 pt-4 border-t border-white/[0.07]">
+                <button
+                  type="button"
+                  onClick={() => setShowRatingBreakdown((prev) => !prev)}
+                  aria-expanded={showRatingBreakdown}
+                  className="w-full flex items-center justify-between gap-3 text-left cursor-pointer"
+                >
+                  <div>
+                    <span className="text-xs font-medium text-white block">
+                      Transparent Rating Breakdown
+                    </span>
+                    <span className="text-[11px] text-[#8A8D96] block mt-0.5">
+                      {transparentRating.sourceLabel}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="font-mono text-lg font-semibold text-[#D2F865] tabular-nums">
+                      {transparentRating.score.toFixed(1)}
+                    </span>
+                    {showRatingBreakdown ? (
+                      <ChevronUp className="w-3.5 h-3.5 text-[#8A8D96]" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 text-[#8A8D96]" />
+                    )}
+                  </div>
+                </button>
+
+                {showRatingBreakdown && (
+                  <div className="mt-3 divide-y divide-white/[0.05] text-xs">
+                    <div className="py-1.5 flex items-center justify-between text-[#8A8D96]">
+                      <span>Baseline score</span>
+                      <span className="font-mono tabular-nums text-white/80">
+                        {transparentRating.base.toFixed(2)}
+                      </span>
+                    </div>
+                    {transparentRating.factors.map((f) => (
+                      <div key={f.label} className="py-1.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[#D4D6DC]">{f.label}</span>
+                          {f.detail && (
+                            <span className="text-[11px] text-[#7D808B] ml-1.5 tabular-nums">
+                              ({f.detail})
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`font-mono font-medium tabular-nums shrink-0 ${
+                            f.delta > 0
+                              ? "text-[#A7E87A]"
+                              : f.delta < 0
+                              ? "text-[#F2858E]"
+                              : "text-[#8A8D96]"
+                          }`}
+                        >
+                          {f.delta > 0 ? `+${f.delta.toFixed(2)}` : f.delta.toFixed(2)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="mt-5 pt-4 border-t border-white/[0.07] text-center">
               <span className="text-[11px] text-[#8A8D96] block mb-2">
                 Per-90 Tactical Profile · {liveData?.isLive ? "Live ESPN Synced" : "Benchmark Model"}
@@ -540,7 +622,20 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
             {liveData?.isLive && (() => {
               const totalStarts = Number(liveData.seasonStarts || 0);
               const totalGA = Number(liveData.seasonGoals || 0) + Number(liveData.seasonAssists || 0);
-              const gaPerStart = totalStarts > 0 ? (totalGA / totalStarts).toFixed(2) : null;
+              const gaPerStart =
+                typeof liveData.gaPerStart === "number"
+                  ? liveData.gaPerStart.toFixed(2)
+                  : totalStarts > 0
+                  ? (totalGA / totalStarts).toFixed(2)
+                  : null;
+              const isGk =
+                String(player.pos || "").toUpperCase().startsWith("G") ||
+                (Number(liveData.seasonSaves || 0) > 0 && Number(liveData.seasonShots || 0) === 0);
+              const hasSoT = typeof liveData.seasonShotsOnTarget === "number" && Number(liveData.seasonShots || 0) > 0;
+              const hasFouls =
+                Number(liveData.foulsCommitted || 0) > 0 || Number(liveData.foulsSuffered || 0) > 0;
+              const hasOffsides = Number(liveData.offsides || 0) > 0;
+
               return (
                 <div className="mt-5 pt-4 border-t border-white/[0.07]">
                   <div className="flex items-center justify-between mb-2.5">
@@ -548,36 +643,101 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
                       {liveData.seasonLabel || "2026/27"} Season Output
                     </span>
                     <span className="text-[11px] font-mono text-[#D2F865] tabular-nums">
-                      {gaPerStart ? `${gaPerStart} G+A/S · Live` : "Live feed"}
+                      {isGk
+                        ? "Goalkeeper · Live"
+                        : gaPerStart
+                        ? `${gaPerStart} G+A/S · Live`
+                        : "Live feed"}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center pb-3 border-b border-white/[0.06]">
-                    <div className="px-1">
-                      <span className="text-[10px] text-[#8A8D96] block">Starts</span>
-                      <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
-                        {liveData.seasonStarts ?? 0}
-                      </span>
+                  {isGk ? (
+                    <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center pb-3 border-b border-white/[0.06]">
+                      <div className="px-1">
+                        <span className="text-[10px] text-[#8A8D96] block">Starts</span>
+                        <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                          {liveData.seasonStarts ?? 0}
+                        </span>
+                      </div>
+                      <div className="px-1">
+                        <span className="text-[10px] text-[#8A8D96] block">Saves</span>
+                        <span className="font-mono text-sm font-semibold text-[#D2F865] tabular-nums mt-0.5 block">
+                          {liveData.seasonSaves ?? 0}
+                        </span>
+                      </div>
+                      <div className="px-1">
+                        <span className="text-[10px] text-[#8A8D96] block">Clean Sh.</span>
+                        <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                          {liveData.cleanSheets ?? 0}
+                        </span>
+                      </div>
+                      <div className="px-1">
+                        <span className="text-[10px] text-[#8A8D96] block">Conceded</span>
+                        <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                          {liveData.goalsConceded ?? 0}
+                        </span>
+                      </div>
                     </div>
-                    <div className="px-1">
-                      <span className="text-[10px] text-[#8A8D96] block">Goals</span>
-                      <span className="font-mono text-sm font-semibold text-[#D2F865] tabular-nums mt-0.5 block">
-                        {liveData.seasonGoals ?? 0}
-                      </span>
-                    </div>
-                    <div className="px-1">
-                      <span className="text-[10px] text-[#8A8D96] block">Assists</span>
-                      <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
-                        {liveData.seasonAssists ?? 0}
-                      </span>
-                    </div>
-                    <div className="px-1">
-                      <span className="text-[10px] text-[#8A8D96] block">Shots</span>
-                      <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
-                        {liveData.seasonShots ?? 0}
-                      </span>
-                    </div>
-                  </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-4 divide-x divide-white/[0.06] text-center pb-3 border-b border-white/[0.06]">
+                        <div className="px-1">
+                          <span className="text-[10px] text-[#8A8D96] block">Starts</span>
+                          <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                            {liveData.seasonStarts ?? 0}
+                          </span>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-[#8A8D96] block">Goals</span>
+                          <span className="font-mono text-sm font-semibold text-[#D2F865] tabular-nums mt-0.5 block">
+                            {liveData.seasonGoals ?? 0}
+                          </span>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-[#8A8D96] block">Assists</span>
+                          <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                            {liveData.seasonAssists ?? 0}
+                          </span>
+                        </div>
+                        <div className="px-1">
+                          <span className="text-[10px] text-[#8A8D96] block">Shots</span>
+                          <span className="font-mono text-sm font-semibold text-white tabular-nums mt-0.5 block">
+                            {liveData.seasonShots ?? 0}
+                          </span>
+                        </div>
+                      </div>
+
+                      {(hasSoT || hasFouls || hasOffsides) && (
+                        <div className="grid grid-cols-3 divide-x divide-white/[0.06] text-center py-2.5 border-b border-white/[0.06] text-[11px]">
+                          <div className="px-1">
+                            <span className="text-[10px] text-[#8A8D96] block">On Target</span>
+                            <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                              {liveData.seasonShotsOnTarget ?? 0}
+                              {typeof liveData.shotsOnTargetPct === "number"
+                                ? ` (${liveData.shotsOnTargetPct}%)`
+                                : ""}
+                            </span>
+                          </div>
+                          <div className="px-1">
+                            <span className="text-[10px] text-[#8A8D96] block">Fouls C / W</span>
+                            <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                              {liveData.foulsCommitted ?? 0} / {liveData.foulsSuffered ?? 0}
+                            </span>
+                          </div>
+                          <div className="px-1">
+                            <span className="text-[10px] text-[#8A8D96] block">
+                              {typeof liveData.shotsPerStart === "number" ? "Shots / Start" : "Offsides"}
+                            </span>
+                            <span className="font-mono text-xs text-white tabular-nums mt-0.5 block">
+                              {typeof liveData.shotsPerStart === "number"
+                                ? liveData.shotsPerStart.toFixed(2)
+                                : liveData.offsides ?? 0}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  )}
 
                   {liveData.competitions?.length > 0 && (
                     <div className="mt-2.5 divide-y divide-white/[0.05]">
@@ -589,8 +749,11 @@ export default function PlayerDossierDrawer({ player, selectedClub, isOpen, onCl
                             <div className="flex items-center justify-between gap-2 text-[11px]">
                               <span className="text-[#D4D6DC] truncate">{comp.competition}</span>
                               <span className="font-mono text-[#8A8D96] tabular-nums shrink-0">
-                                {comp.starts}S · {comp.goals}G · {comp.assists}A
-                                {comp.shots > 0 ? ` · ${comp.shots}Sh` : ""}
+                                {isGk
+                                  ? `${comp.starts}S · ${comp.saves ?? 0}Sv · ${comp.cleanSheets ?? 0}CS`
+                                  : `${comp.starts}S · ${comp.goals}G · ${comp.assists}A${
+                                      comp.shotsOnTarget > 0 ? ` · ${comp.shotsOnTarget}/${comp.shots}SoT` : comp.shots > 0 ? ` · ${comp.shots}Sh` : ""
+                                    }`}
                                 {comp.yellows > 0 ? ` · ${comp.yellows}YC` : ""}
                                 {comp.reds > 0 ? ` · ${comp.reds}RC` : ""}
                               </span>

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { ChevronDown } from "lucide-react";
+import { explainRoleSimilarity } from "../../lib/tacticalInsights";
 
 export const RADAR_AXES = [
   { key: "goalThreat", label: "Goal Threat" },
@@ -267,39 +268,201 @@ export const PROFILE_POOL = [
   },
 ];
 
+function normalizeRosterMatchKey(name) {
+  return String(name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function deriveRoleStats(pos, seedNum) {
+  const p = String(pos || "M").toUpperCase();
+  const jitter = (offset, span = 9) =>
+    Math.min(96, Math.max(42, offset + ((seedNum + offset) % span)));
+
+  if (p === "G" || p === "GK") {
+    return {
+      roleLabel: "Goalkeeper",
+      pressing: Number((6.2 + (seedNum % 5) * 0.15).toFixed(1)),
+      progPasses: Number((6.4 + (seedNum % 6) * 0.2).toFixed(1)),
+      stats: {
+        goalThreat: jitter(18, 6),
+        progCarries: jitter(42, 8),
+        creativePassing: jitter(64, 10),
+        pressingIntensity: jitter(52, 8),
+        defInterceptions: jitter(58, 9),
+        aerialDominance: jitter(82, 10),
+      },
+    };
+  }
+  if (p === "F" || p === "ST" || p === "CF" || p === "LW" || p === "RW") {
+    return {
+      roleLabel: p === "F" ? "Forward" : `Forward · ${p}`,
+      pressing: Number((8.1 + (seedNum % 6) * 0.2).toFixed(1)),
+      progPasses: Number((7.1 + (seedNum % 6) * 0.25).toFixed(1)),
+      stats: {
+        goalThreat: jitter(82, 11),
+        progCarries: jitter(80, 12),
+        creativePassing: jitter(74, 11),
+        pressingIntensity: jitter(78, 10),
+        defInterceptions: jitter(48, 10),
+        aerialDominance: jitter(68, 14),
+      },
+    };
+  }
+  if (p === "D" || p === "CB" || p === "LB" || p === "RB" || p === "WB") {
+    return {
+      roleLabel: p === "D" ? "Defender" : `Defender · ${p}`,
+      pressing: Number((7.9 + (seedNum % 5) * 0.22).toFixed(1)),
+      progPasses: Number((7.4 + (seedNum % 6) * 0.24).toFixed(1)),
+      stats: {
+        goalThreat: jitter(48, 10),
+        progCarries: jitter(72, 11),
+        creativePassing: jitter(72, 10),
+        pressingIntensity: jitter(80, 9),
+        defInterceptions: jitter(83, 10),
+        aerialDominance: jitter(78, 12),
+      },
+    };
+  }
+  return {
+    roleLabel: p === "M" ? "Midfielder" : `Midfielder · ${p}`,
+    pressing: Number((8.3 + (seedNum % 6) * 0.2).toFixed(1)),
+    progPasses: Number((8.0 + (seedNum % 5) * 0.26).toFixed(1)),
+    stats: {
+      goalThreat: jitter(68, 12),
+      progCarries: jitter(79, 11),
+      creativePassing: jitter(81, 11),
+      pressingIntensity: jitter(83, 10),
+      defInterceptions: jitter(76, 12),
+      aerialDominance: jitter(64, 13),
+    },
+  };
+}
+
 export default function TransferScoutView({ selectedClub, activeMatch }) {
+  const clubId = String(selectedClub?.id || "364");
   const clubName = selectedClub?.name || activeMatch?.clubName || "Liverpool";
   const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "LIV";
   const managerName =
     selectedClub?.manager || activeMatch?.selectedManager || "Andoni Iraola";
-  const isLfc = String(selectedClub?.id || "364") === "364";
+  const isLfc = clubId === "364";
 
-  const dynamicBenchmarks = React.useMemo(() => {
-    if (isLfc) return PROFILE_POOL.filter((p) => p.profileType === "benchmark");
+  const [rosterState, setRosterState] = useState({
+    teamId: null,
+    players: [],
+    isLive: false,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/club-roster?teamId=${encodeURIComponent(clubId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setRosterState({
+          teamId: clubId,
+          players: Array.isArray(data.players) ? data.players : [],
+          isLive: Boolean(data.isLive && Array.isArray(data.players) && data.players.length > 0),
+        });
+      })
+      .catch(() => {
+        // Silently keep fallback squad list
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [clubId]);
+
+  const liveRoster = useMemo(
+    () =>
+      rosterState.teamId === clubId && rosterState.isLive
+        ? rosterState.players
+        : [],
+    [rosterState, clubId]
+  );
+  const hasLiveRoster = liveRoster.length > 0;
+
+  const dynamicBenchmarks = useMemo(() => {
+    const curatedLfc = PROFILE_POOL.filter((p) => p.profileType === "benchmark");
+    if (hasLiveRoster) {
+      const outfieldAndGk = liveRoster.filter((p) => p.pos !== "G" && p.pos !== "GK");
+      const sourceList = outfieldAndGk.length >= 6 ? outfieldAndGk : liveRoster;
+      const curatedByName = new Map(
+        curatedLfc.map((c) => [normalizeRosterMatchKey(c.name), c])
+      );
+
+      const mapped = sourceList.map((p, idx) => {
+        const curated = isLfc
+          ? curatedByName.get(normalizeRosterMatchKey(p.name))
+          : null;
+        if (curated) {
+          return {
+            ...curated,
+            id: String(p.id),
+            name: p.jersey ? `${p.name} (#${p.jersey})` : p.name,
+            age: p.age ?? curated.age,
+            nationality: p.nationality || null,
+            club: clubName,
+            isRealPlayer: true,
+          };
+        }
+
+        const numericSeed = Math.abs(parseInt(p.id, 10) || idx * 17);
+        const derived = deriveRoleStats(p.pos, numericSeed);
+        return {
+          id: String(p.id),
+          name: p.jersey ? `${p.name} (#${p.jersey})` : p.name,
+          club: clubName,
+          role: p.posName || derived.roleLabel,
+          age: p.age,
+          nationality: p.nationality || null,
+          marketVal: "Modeled",
+          pressing: derived.pressing,
+          progPasses: derived.progPasses,
+          stats: derived.stats,
+          profileType: "benchmark",
+          isRealPlayer: true,
+        };
+      });
+
+      if (isLfc) {
+        // Put curated Liverpool stars first while keeping the full live squad available
+        const curatedIds = new Set(curatedLfc.map((c) => normalizeRosterMatchKey(c.name)));
+        mapped.sort((a, b) => {
+          const aCurated = curatedIds.has(normalizeRosterMatchKey(a.name)) ? 0 : 1;
+          const bCurated = curatedIds.has(normalizeRosterMatchKey(b.name)) ? 0 : 1;
+          if (aCurated !== bCurated) return aCurated - bCurated;
+          return 0;
+        });
+      }
+      return mapped;
+    }
+
+    if (isLfc) return curatedLfc;
+
     const xi = activeMatch?.startingXI || [];
-    return xi.slice(1).map((p, idx) => ({
-      id: String(p.id),
-      name: `${p.name} (#${p.number})`,
-      club: clubName,
-      role: `${clubShort} Starter · ${p.pos}`,
-      age: 24 + (idx % 4),
-      marketVal: `£${55 + (idx % 5) * 10}m`,
-      pressing: Number((8.5 + (idx % 4) * 0.25).toFixed(1)),
-      progPasses: Number((7.8 + (idx % 5) * 0.3).toFixed(1)),
-      stats: {
-        goalThreat:
-          p.pos === "ST" || p.pos === "RW" || p.pos === "LW" ? 89 : 64,
-        progCarries: 88 + (idx % 8),
-        creativePassing: 84 + (idx % 10),
-        pressingIntensity: 87 + (idx % 7),
-        defInterceptions: p.pos.includes("B") || p.pos.includes("DM") ? 90 : 66,
-        aerialDominance: p.pos.includes("CB") || p.pos === "ST" ? 84 : 68,
-      },
-      profileType: "benchmark",
-    }));
-  }, [isLfc, activeMatch?.startingXI, clubName, clubShort]);
+    return xi.slice(1).map((p, idx) => {
+      const derived = deriveRoleStats(p.pos, idx * 7 + 3);
+      return {
+        id: String(p.id),
+        name: `${p.name} (#${p.number})`,
+        club: clubName,
+        role: `${clubShort} Starter · ${p.pos}`,
+        age: null,
+        nationality: null,
+        marketVal: "Modeled",
+        pressing: derived.pressing,
+        progPasses: derived.progPasses,
+        stats: derived.stats,
+        profileType: "benchmark",
+      };
+    });
+  }, [hasLiveRoster, liveRoster, isLfc, activeMatch?.startingXI, clubName, clubShort]);
 
-  const targetList = React.useMemo(
+  const targetList = useMemo(
     () =>
       PROFILE_POOL.filter(
         (p) =>
@@ -310,7 +473,10 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
   );
 
   const [targetId, setTargetId] = useState("wharton");
-  const [benchmarkId, setBenchmarkId] = useState("gravenberch");
+  const [benchmarkSelection, setBenchmarkSelection] = useState({
+    clubId: "364",
+    playerId: "gravenberch",
+  });
   const [minPressing, setMinPressing] = useState(7.5);
   const [maxAge, setMaxAge] = useState(26);
   const [minProgPasses, setMinProgPasses] = useState(7.0);
@@ -319,8 +485,12 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
     targetList.find((p) => p.id === targetId) ||
     targetList[0] ||
     PROFILE_POOL[8];
+  const preferredBenchmarkId =
+    benchmarkSelection.clubId === clubId ? benchmarkSelection.playerId : null;
   const benchmarkPlayer =
-    dynamicBenchmarks.find((p) => p.id === benchmarkId) ||
+    (preferredBenchmarkId
+      ? dynamicBenchmarks.find((p) => p.id === preferredBenchmarkId)
+      : null) ||
     dynamicBenchmarks[0] ||
     PROFILE_POOL[0];
 
@@ -383,11 +553,23 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
     .sort((a, b) => b.dynamicSimilarity - a.dynamicSimilarity);
 
   const activeSimilarity = computeSimilarity(targetPlayer, benchmarkPlayer);
+  const similarityBreakdown = useMemo(
+    () =>
+      explainRoleSimilarity(
+        targetPlayer,
+        benchmarkPlayer,
+        RADAR_AXES,
+        dynamicBenchmarks
+      ),
+    [targetPlayer, benchmarkPlayer, dynamicBenchmarks]
+  );
 
   return (
     <div className="w-full space-y-4">
       <p className="text-xs text-[#8A8D96] px-1">
-        Illustrative scouting benchmarks and modeled role-fit scores for {clubName} ({managerName}). Values are not live licensed tracking data.
+        {hasLiveRoster
+          ? `Live ${clubName} squad roster (${liveRoster.length} players via ESPN) paired with modeled 0–100 benchmark overlays for ${managerName}. Radar ratings and fit scores are illustrative estimates, not licensed tracking data.`
+          : `Illustrative scouting benchmarks and modeled role-fit scores for ${clubName} (${managerName}). Values are not live licensed tracking data.`}
       </p>
       <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
       {/* Left 8 Cols: Comparison Selectors & 6-Axis Radar */}
@@ -423,22 +605,37 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
               className="text-xs font-medium text-[#8BA3F5] block mb-2"
             >
               {clubShort} Squad Benchmark
+              {hasLiveRoster && (
+                <span className="text-[#8A8D96] font-normal ml-1.5 tabular-nums">
+                  · {dynamicBenchmarks.length} live
+                </span>
+              )}
             </label>
             <div className="relative">
               <select
                 id="select-club-benchmark"
                 value={benchmarkPlayer?.id || ""}
-                onChange={(e) => setBenchmarkId(e.target.value)}
+                onChange={(e) =>
+                  setBenchmarkSelection({ clubId, playerId: e.target.value })
+                }
                 className="w-full min-h-[44px] bg-[#14151A] text-white text-xs font-medium py-2.5 pl-4 pr-9 rounded-full border border-white/[0.09] appearance-none focus:outline-none focus:border-[#8BA3F5]/60 cursor-pointer"
               >
                 {dynamicBenchmarks.map((p) => (
                   <option key={p.id} value={p.id} className="bg-[#14151A]">
-                    {p.name} ({p.role})
+                    {p.name} ({p.role}
+                    {p.age ? ` · Age ${p.age}` : ""})
                   </option>
                 ))}
               </select>
               <ChevronDown className="w-4 h-4 text-[#8A8D96] absolute right-3.5 top-3.5 pointer-events-none" />
             </div>
+            {benchmarkPlayer?.nationality && (
+              <p className="text-[11px] text-[#6F727C] mt-1.5 pl-1 tabular-nums">
+                {benchmarkPlayer.nationality}
+                {benchmarkPlayer.age ? ` · Age ${benchmarkPlayer.age}` : ""}
+                {benchmarkPlayer.role ? ` · ${benchmarkPlayer.role}` : ""}
+              </p>
+            )}
           </div>
         </div>
 
@@ -611,6 +808,56 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
               );
             })}
           </div>
+          {similarityBreakdown && (
+            <div className="w-full mt-5 pt-4 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+              <div className="space-y-1">
+                <span className="text-[11px] text-[#8A8D96] block">Shared strengths</span>
+                <p className="text-white font-medium leading-snug">
+                  {similarityBreakdown.closestAxes.map((a) => a.label).join(" & ")}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[11px] text-[#8A8D96] block">Biggest edge / gap</span>
+                <p className="text-white font-medium leading-snug tabular-nums">
+                  {similarityBreakdown.biggestUpgrade ? (
+                    <span className="text-[#A7E87A]">
+                      +{similarityBreakdown.biggestUpgrade.delta} {similarityBreakdown.biggestUpgrade.label}
+                    </span>
+                  ) : null}
+                  {similarityBreakdown.biggestUpgrade && similarityBreakdown.biggestTradeOff ? (
+                    <span className="text-white/30 mx-1.5">·</span>
+                  ) : null}
+                  {similarityBreakdown.biggestTradeOff ? (
+                    <span className="text-[#F2858E]">
+                      {similarityBreakdown.biggestTradeOff.delta} {similarityBreakdown.biggestTradeOff.label}
+                    </span>
+                  ) : null}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <span className="text-[11px] text-[#8A8D96] block">
+                  Closest {clubShort} mirror
+                </span>
+                {similarityBreakdown.closestSquadMirror ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setBenchmarkSelection({
+                        clubId,
+                        playerId: similarityBreakdown.closestSquadMirror.player.id,
+                      })
+                    }
+                    className="text-[#D2F865] hover:underline font-medium text-left cursor-pointer tabular-nums"
+                  >
+                    {similarityBreakdown.closestSquadMirror.player.name.split(" (")[0]} (
+                    {similarityBreakdown.closestSquadMirror.score}%)
+                  </button>
+                ) : (
+                  <p className="text-[#8A8D96]">—</p>
+                )}
+              </div>
+            </div>
+          )}
           {!isLfc && (
             <p className="w-full mt-4 text-[11px] text-[#6F727C]">
               Note: {clubShort} squad benchmarks reflect illustrative modeled profiles derived from positional roles rather than live tracking feeds.

@@ -944,7 +944,17 @@ export default function FootballInsightsDashboard() {
 
           {/* ═══ TAB 3: CLUB NEWS WIRE ═══ */}
           {activeTab === "club-news" && (
-            <ClubNewsView selectedClubId={selectedClubId} />
+            <ClubNewsView
+              selectedClubId={selectedClubId}
+              activeMatch={activeMatch}
+              onOpenPlayer={(player) => setSelectedPlayer(player)}
+              onOpenMatchCentre={() => {
+                setActiveTab("boot-room");
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+            />
           )}
 
           {/* ═══ TAB 4: MATCH ARCHIVES ═══ */}

@@ -1059,7 +1059,6 @@ export async function GET(request) {
     const homeScoreVal = !targetEvent || (!isCompleted && !isLive) ? null : (tHome.score?.displayValue ?? tHome.score ?? "0");
     const awayScoreVal = !targetEvent || (!isCompleted && !isLive) ? null : (tAway.score?.displayValue ?? tAway.score ?? "0");
 
-    // Recent head-to-head or past results list
     const headToHead = pastEvents.slice(0, 5).map((ev) => {
       const c = ev.competitions?.[0] || {};
       const h = c.competitors?.find((x) => x.homeAway === "home") || {};
@@ -1068,17 +1067,33 @@ export async function GET(request) {
       const otherC = String(h.team?.id) === String(teamId) ? a : h;
       const hs = h.score?.displayValue ?? "0";
       const as = a.score?.displayValue ?? "0";
-      const selfScore = parseInt(selfC.score?.displayValue ?? "0", 10);
-      const otherScore = parseInt(otherC.score?.displayValue ?? "0", 10);
+      const selfScore = parseInt(selfC.score?.displayValue ?? "0", 10) || 0;
+      const otherScore = parseInt(otherC.score?.displayValue ?? "0", 10) || 0;
       const res = selfScore > otherScore ? "W" : selfScore < otherScore ? "L" : "D";
       return {
         date: new Date(ev.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
         fixture: `${h.team?.shortDisplayName || h.team?.displayName} ${hs}–${as} ${a.team?.shortDisplayName || a.team?.displayName}`,
         score: `${hs}–${as}`,
         result: res,
+        goalsFor: selfScore,
+        goalsAgainst: otherScore,
+        cleanSheet: otherScore === 0,
         venue: c.venue?.fullName || homeInfo.stadium,
       };
     });
+
+    const rawOfficials = Array.isArray(targetSummaryData?.gameInfo?.officials)
+      ? targetSummaryData.gameInfo.officials
+      : [];
+    const mainRefObj =
+      rawOfficials.find((o) => /referee/i.test(o?.position?.displayName || o?.position?.name || "")) ||
+      rawOfficials[0] ||
+      null;
+    const varRefObj =
+      rawOfficials.find((o) => /\bvar\b|video/i.test(o?.position?.displayName || o?.position?.name || "")) ||
+      null;
+    const resolvedReferee = mainRefObj?.fullName || mainRefObj?.displayName || null;
+    const resolvedVar = varRefObj?.fullName || varRefObj?.displayName || null;
 
     const oppKeyPlayer = opponentStarters[9] || opponentStarters[7] || {
       name: oppInfo.captain || "Opposition Captain",
@@ -1207,10 +1222,9 @@ export async function GET(request) {
           flag: `${clubInfo.name} enter with full tactical preparation at ${matchVenue}.`,
         },
         officials: {
-          referee: "Michael Oliver",
-          var: "Stuart Attwell",
-          cardsPerGame: "3.8",
-          pensPerGame: "0.21",
+          referee: resolvedReferee,
+          var: resolvedVar,
+          source: resolvedReferee ? "Official ESPN match sheet" : "Awaiting official appointment",
         },
         conditions: { tempC: 11, rainPct: 30, windKmh: 16, summary: "Partly cloudy" },
         pitch: `${matchVenue} • Hybrid grass`,

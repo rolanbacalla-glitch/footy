@@ -365,16 +365,23 @@ export default function PreMatchPanel({
   const h2hSummary = h2h.reduce(
     (acc, m) => {
       acc[m.result] = (acc[m.result] || 0) + 1;
+      if (typeof m.goalsFor === "number") acc.gf += m.goalsFor;
+      if (typeof m.goalsAgainst === "number") acc.ga += m.goalsAgainst;
+      if (m.cleanSheet) acc.cs += 1;
       return acc;
     },
-    { W: 0, D: 0, L: 0 }
+    { W: 0, D: 0, L: 0, gf: 0, ga: 0, cs: 0 }
   );
+  const h2hCount = h2h.length;
+  const h2hAvgGf = h2hCount > 0 ? (h2hSummary.gf / h2hCount).toFixed(1) : null;
+  const h2hAvgGa = h2hCount > 0 ? (h2hSummary.ga / h2hCount).toFixed(1) : null;
 
   const lineupsInMins = Math.max(0, Math.ceil((countdownSeconds - 4500) / 60));
 
   const realRestHome = matchPreMatch?.rest?.home || pm.rest?.home || null;
   const realRestAway = matchPreMatch?.rest?.away || pm.rest?.away || null;
   const realReferee = matchPreMatch?.referee || pm.officials?.referee || null;
+  const officialsSource = pm.officials?.source || (realReferee ? "Official match sheet" : "Awaiting appointment");
 
   return (
     <div className="space-y-4">
@@ -489,6 +496,62 @@ export default function PreMatchPanel({
           <p className="text-[10px] text-[#6F727C]">{weather.source}</p>
         </Card>
       </div>
+
+      {/* Referee & Recent Club Trend Snapshot (always scannable without expanding accordion) */}
+      {(realReferee || h2hCount > 0) && (
+        <div className="pt-4 border-t border-white/[0.07] grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8A8D96]">
+                <Swords className="w-3.5 h-3.5 text-[#D2F865]" strokeWidth={2} />
+                Recent trend ({club.shortName})
+              </span>
+              {rawH2h.some((m) => m.venue === venueName) && rawH2h.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => setH2hHomeVenueOnly((prev) => !prev)}
+                  className="text-[11px] text-[#D2F865] hover:underline cursor-pointer"
+                >
+                  {h2hHomeVenueOnly ? "Show all venues" : `${venueName} only`}
+                </button>
+              )}
+            </div>
+            {h2hCount > 0 ? (
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs tabular-nums">
+                <span className="font-mono font-semibold text-white">
+                  {h2hSummary.W}W–{h2hSummary.D}D–{h2hSummary.L}L
+                </span>
+                {h2hAvgGf !== null && (
+                  <span className="text-[#B7BAC3]">
+                    {h2hAvgGf} scored / {h2hAvgGa} conceded per game
+                  </span>
+                )}
+                <span className="text-[#8A8D96]">
+                  {h2hSummary.cs} clean {h2hSummary.cs === 1 ? "sheet" : "sheets"}
+                </span>
+              </div>
+            ) : (
+              <p className="text-xs text-[#8A8D96]">No recent matches recorded at this venue.</p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#8A8D96]">
+              <Flag className="w-3.5 h-3.5 text-[#D2F865]" strokeWidth={2} />
+              Match officials
+            </span>
+            <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
+              <span className="font-medium text-white">
+                {realReferee || "Referee TBC"}
+                {pm.officials?.var ? (
+                  <span className="text-[#8A8D96] font-normal"> · VAR: {pm.officials.var}</span>
+                ) : null}
+              </span>
+              <span className="text-[11px] text-[#6F727C]">{officialsSource}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Tier 2: details toggle */}
       <button

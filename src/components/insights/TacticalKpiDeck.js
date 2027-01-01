@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import { ArrowUpRight, Info, Trophy } from "lucide-react";
+import { analyzeMomentumShifts } from "../../lib/tacticalInsights";
+import TacticalWatchAlerts from "./TacticalWatchAlerts";
 
 function deriveShortCode(name, fallback = "OPP") {
   if (!name || typeof name !== "string") return fallback;
@@ -201,6 +203,22 @@ export default function TacticalKpiDeck({
     : isMatchday
       ? "Projected"
       : "Full-time flow";
+
+  const momentumShifts = useMemo(
+    () => analyzeMomentumShifts(activeMatch, clubShort, oppShort),
+    [activeMatch, clubShort, oppShort]
+  );
+
+  const watchContext = useMemo(
+    () => ({
+      xgDiff,
+      ppda,
+      fieldTilt,
+      regains,
+      clubRank: typeof selectedRank === "number" ? selectedRank : Number(selectedRank) || undefined,
+    }),
+    [xgDiff, ppda, fieldTilt, regains, selectedRank]
+  );
 
   const kpiCards = [
     {
@@ -540,6 +558,64 @@ export default function TacticalKpiDeck({
           </div>
         </div>
       </div>
+
+      {/* Why Momentum Shifted — Plain-English Inflection Callouts */}
+      {momentumShifts.length > 0 && (
+        <div className="kpi-deck-card p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+            <h3 className="text-[13px] font-medium text-white">
+              Why momentum shifted
+            </h3>
+            <span className="text-[11px] text-[#7D808B]">
+              {isLive || !isMatchday
+                ? "Select a swing to highlight it on the curve"
+                : "Projected turning points · Select to inspect"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:divide-x md:divide-white/[0.06]">
+            {momentumShifts.map((shift, idx) => {
+              const isSelected = activeWaveIdx === shift.index;
+              const deltaColor =
+                shift.kind === "goal" || shift.direction === "up"
+                  ? "text-[#D2F865]"
+                  : "text-[#F2858E]";
+              return (
+                <button
+                  key={`${shift.minLabel}-${idx}`}
+                  type="button"
+                  onClick={() => setActiveWaveIdx(shift.index)}
+                  className={`text-left space-y-1 transition-colors cursor-pointer ${
+                    idx > 0 ? "md:pl-4" : ""
+                  } ${isSelected ? "opacity-100" : "opacity-85 hover:opacity-100"}`}
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className={`font-mono text-xs font-semibold tabular-nums ${deltaColor}`}>
+                      {shift.minLabel}
+                    </span>
+                    <span className={`font-mono text-[11px] tabular-nums ${deltaColor}`}>
+                      {shift.delta >= 0 ? `+${shift.delta}` : shift.delta} pts
+                    </span>
+                  </div>
+                  <p className="text-xs font-medium text-white leading-snug">
+                    {shift.title}
+                  </p>
+                  <p className="text-[11px] text-[#8A8D96] leading-relaxed">
+                    {shift.reason}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Browser-local Conditional Tactical Watch Alerts */}
+      <TacticalWatchAlerts
+        clubId={String(selectedClub?.id || activeMatch?.teamId || "364")}
+        clubShort={clubShort}
+        context={watchContext}
+      />
     </section>
   );
 }

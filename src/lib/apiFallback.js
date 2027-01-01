@@ -14,7 +14,8 @@ export async function fetchWithFallback(endpoints = [], options = {}) {
     const url = typeof config === "string" ? config : config.url;
     const providerName = config.name || `Tier-${i + 1} Provider`;
     const headers = {
-      "User-Agent": "Mozilla/5.0 (compatible; AnfieldInsights/1.0)",
+      "User-Agent":
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
       Accept: "application/json",
       ...(config.headers || {}),
     };

@@ -9,6 +9,7 @@ import {
   Newspaper,
 } from "lucide-react";
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
+import { extractEntityLinks } from "../../lib/tacticalInsights";
 import { SlidingSegmentedTabs } from "./SlidingSegmentedTabs";
 import ClubBadge from "./ClubBadge";
 
@@ -18,6 +19,7 @@ const FEED_TABS = [
   { id: "all", label: "All Sources" },
   { id: "espn", label: "ESPN" },
   { id: "bbc-sport", label: "BBC Sport" },
+  { id: "editorial", label: "Editorial" },
   { id: "google-news", label: "Press Wire" },
 ];
 
@@ -255,7 +257,58 @@ function NewsSkeleton() {
   );
 }
 
-export default function ClubNewsView({ selectedClubId = "364" }) {
+function EntityQuickLinks({
+  article,
+  squadPlayers,
+  activeMatch,
+  onOpenPlayer,
+  onOpenMatchCentre,
+  compact = false,
+}) {
+  if (!onOpenPlayer && !onOpenMatchCentre) return null;
+  const { players, matchLink } = extractEntityLinks(article, {
+    squadPlayers,
+    activeMatch,
+  });
+  if (players.length === 0 && !matchLink) return null;
+
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] ${
+        compact ? "pt-1.5" : "pt-2.5 mt-2 border-t border-white/[0.06]"
+      }`}
+    >
+      {players.map((p) =>
+        onOpenPlayer ? (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => onOpenPlayer(p)}
+            className="text-[#D2F865]/90 hover:text-[#D2F865] hover:underline font-medium transition-colors cursor-pointer"
+          >
+            {p.name} dossier →
+          </button>
+        ) : null
+      )}
+      {matchLink && onOpenMatchCentre ? (
+        <button
+          type="button"
+          onClick={onOpenMatchCentre}
+          className="text-[#8BA3F5] hover:text-white hover:underline font-medium transition-colors cursor-pointer"
+        >
+          {matchLink.label} →
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+export default function ClubNewsView({
+  selectedClubId = "364",
+  activeMatch = null,
+  onOpenPlayer = null,
+  onOpenMatchCentre = null,
+}) {
   const [payload, setPayload] = useState(null);
   const [loadedClubId, setLoadedClubId] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -271,6 +324,21 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
   const loading = loadedClubId !== selectedClubId;
   const clubInfo =
     PREMIER_LEAGUE_MANAGERS[selectedClubId] || PREMIER_LEAGUE_MANAGERS["364"];
+
+  const squadPlayers = useMemo(() => {
+    const merged = [];
+    const seen = new Set();
+    const candidates = [
+      ...(Array.isArray(activeMatch?.startingXI) ? activeMatch.startingXI : []),
+      ...(Array.isArray(activeMatch?.fullSquad) ? activeMatch.fullSquad : []),
+    ];
+    for (const p of candidates) {
+      if (!p?.id || !p?.name || seen.has(String(p.id))) continue;
+      seen.add(String(p.id));
+      merged.push(p);
+    }
+    return merged;
+  }, [activeMatch]);
 
   useEffect(() => {
     payloadRef.current = payload;
@@ -598,6 +666,15 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
                   </div>
                 </div>
               </a>
+              <div className="px-5 sm:px-6 pb-4">
+                <EntityQuickLinks
+                  article={leadArticle}
+                  squadPlayers={squadPlayers}
+                  activeMatch={activeMatch}
+                  onOpenPlayer={onOpenPlayer}
+                  onOpenMatchCentre={onOpenMatchCentre}
+                />
+              </div>
             </article>
 
             {/* 3 Important Secondary Stories (5 Columns) */}
@@ -605,7 +682,7 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
               {secondaryTopArticles.map((article) => (
                 <article
                   key={article.id}
-                  className="py-4 first:pt-0 last:pb-0 flex-1 flex items-center group"
+                  className="py-4 first:pt-0 last:pb-0 flex-1 flex flex-col justify-center group"
                 >
                   <a
                     href={isSafeExternalUrl(article.url) ? article.url : "#"}
@@ -633,6 +710,14 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
                       className="w-28 sm:w-32 aspect-[16/10] rounded-xl shrink-0"
                     />
                   </a>
+                  <EntityQuickLinks
+                    article={article}
+                    squadPlayers={squadPlayers}
+                    activeMatch={activeMatch}
+                    onOpenPlayer={onOpenPlayer}
+                    onOpenMatchCentre={onOpenMatchCentre}
+                    compact
+                  />
                 </article>
               ))}
             </div>
@@ -694,6 +779,15 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
               </div>
             </div>
           </a>
+          <div className="px-5 sm:px-6 pb-4">
+            <EntityQuickLinks
+              article={leadArticle}
+              squadPlayers={squadPlayers}
+              activeMatch={activeMatch}
+              onOpenPlayer={onOpenPlayer}
+              onOpenMatchCentre={onOpenMatchCentre}
+            />
+          </div>
         </article>
       )}
 
@@ -760,6 +854,14 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
                           <ArrowUpRight className="w-4 h-4 shrink-0 text-[#5E616B] group-hover:text-[#D2F865] transition-colors mt-1" />
                         )}
                       </a>
+                      <EntityQuickLinks
+                        article={article}
+                        squadPlayers={squadPlayers}
+                        activeMatch={activeMatch}
+                        onOpenPlayer={onOpenPlayer}
+                        onOpenMatchCentre={onOpenMatchCentre}
+                        compact
+                      />
                     </article>
                   );
                 })}
@@ -890,7 +992,10 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
                 payload?.sourcesStatus || [
                   { id: "espn", name: "ESPN", ok: true },
                   { id: "bbc-sport", name: "BBC Sport", ok: true },
-                  { id: "google-news", name: "Google News", ok: true },
+                  { id: "football365", name: "Football365", ok: true },
+                  { id: "independent-pl", name: "The Independent", ok: true },
+                  { id: "evening-standard", name: "Evening Standard", ok: true },
+                  { id: "google-news", name: "Press Wire", ok: true },
                 ]
               ).map((s) => (
                 <div
@@ -907,7 +1012,7 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
                   >
                     {s.ok
                       ? typeof s.count === "number"
-                        ? `${s.count} stories`
+                        ? `${s.count} matched`
                         : "Synced"
                       : "Unavailable"}
                   </span>
@@ -915,7 +1020,7 @@ export default function ClubNewsView({ selectedClubId = "364" }) {
               ))}
             </div>
             <p className="text-[11px] text-[#6F727C] leading-relaxed pt-2 border-t border-white/[0.06]">
-              Headlines refresh every 3 minutes from ESPN, BBC Sport, and UK press wires. Article links open directly on the publisher site where available.
+              Headlines refresh every 3 minutes from ESPN, BBC Sport, Football365, The Independent, Evening Standard, and UK press wires. Article links open directly on the publisher site where available.
             </p>
           </div>
         </aside>
