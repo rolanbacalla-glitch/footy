@@ -290,27 +290,27 @@ export function normalizePublisher(rawPublisher, feedId) {
   ) {
     return "Evening Standard";
   }
-  if (lower === "liverpoolfc.com") return "Liverpool FC";
-  if (lower === "arsenal.com") return "Arsenal FC";
-  if (lower === "chelseafc.com") return "Chelsea FC";
-  if (lower === "manutd.com") return "Manchester United";
-  if (lower === "mancity.com") return "Manchester City";
-  if (lower === "tottenhamhotspur.com") return "Tottenham Hotspur";
-  if (lower === "newcastleunited.com" || lower === "nufc.co.uk") return "Newcastle United";
-  if (lower === "avfc.co.uk") return "Aston Villa";
-  if (lower === "evertonfc.com") return "Everton";
-  if (lower === "whufc.com") return "West Ham United";
-  if (lower === "fulhamfc.com") return "Fulham";
-  if (lower === "brightonandhovealbion.com") return "Brighton";
-  if (lower === "brentfordfc.com") return "Brentford";
-  if (lower === "afcb.co.uk") return "AFC Bournemouth";
-  if (lower === "cpfc.co.uk") return "Crystal Palace";
-  if (lower === "leedsunited.com") return "Leeds United";
-  if (lower === "safc.com") return "Sunderland";
-  if (lower === "ccfc.co.uk") return "Coventry City";
-  if (lower === "itfc.co.uk") return "Ipswich Town";
-  if (lower === "nottinghamforest.co.uk") return "Nottingham Forest";
-  if (lower === "wearehullcity.co.uk") return "Hull City";
+  if (lower === "liverpoolfc.com" || lower === "liverpool football club") return "Liverpool FC";
+  if (lower === "arsenal.com" || lower === "arsenal football club") return "Arsenal FC";
+  if (lower === "chelseafc.com" || lower === "chelsea football club") return "Chelsea FC";
+  if (lower === "manutd.com" || lower === "manchester united football club") return "Manchester United";
+  if (lower === "mancity.com" || lower === "manchester city football club") return "Manchester City";
+  if (lower === "tottenhamhotspur.com" || lower === "tottenham hotspur football club") return "Tottenham Hotspur";
+  if (lower === "newcastleunited.com" || lower === "nufc.co.uk" || lower === "newcastle united fc") return "Newcastle United";
+  if (lower === "avfc.co.uk" || lower === "aston villa fc") return "Aston Villa";
+  if (lower === "evertonfc.com" || lower === "everton fc" || lower === "everton football club") return "Everton";
+  if (lower === "whufc.com" || lower === "west ham united fc") return "West Ham United";
+  if (lower === "fulhamfc.com" || lower === "fulham football club") return "Fulham FC";
+  if (lower === "brightonandhovealbion.com" || lower === "brighton & hove albion fc") return "Brighton & Hove Albion";
+  if (lower === "brentfordfc.com" || lower === "brentford football club") return "Brentford FC";
+  if (lower === "afcb.co.uk" || lower === "afc bournemouth fc") return "AFC Bournemouth";
+  if (lower === "cpfc.co.uk" || lower === "crystal palace fc") return "Crystal Palace";
+  if (lower === "leedsunited.com" || lower === "leeds united | official website" || lower === "leeds united fc") return "Leeds United";
+  if (lower === "safc.com" || lower === "sunderland afc") return "Sunderland AFC";
+  if (lower === "ccfc.co.uk" || lower === "coventry city football club" || lower === "coventry city fc") return "Coventry City";
+  if (lower === "itfc.co.uk" || lower === "ipswich town football club") return "Ipswich Town FC";
+  if (lower === "nottinghamforest.co.uk" || lower === "nottingham forest football club") return "Nottingham Forest FC";
+  if (lower === "wearehullcity.co.uk" || lower === "hull city afc" || lower === "hull city fc") return "Hull City";
   if (lower === "theathletic.com" || lower === "nytimes.com") return "The Athletic";
   if (lower === "skysports.com" || lower === "sky sports news" || lower === "sky sports football") return "Sky Sports";
   if (lower === "telegraph.co.uk" || lower === "the daily telegraph" || lower === "daily telegraph") return "The Telegraph";
@@ -320,23 +320,24 @@ export function normalizePublisher(rawPublisher, feedId) {
   if (lower === "express.co.uk" || lower === "daily express sport") return "Daily Express";
   if (lower === "dailymail.co.uk" || lower === "mail online" || lower === "mailonline") return "Daily Mail";
   if (lower === "vavel.com") return "VAVEL";
+  if (lower === "football.london") return "Football London";
   return cleaned;
 }
 
 const OFFICIAL_CLUB_PATTERN =
-  /^(liverpool fc|arsenal fc|arsenal|chelsea fc|chelsea|manchester united|manchester city|tottenham hotspur|newcastle united|aston villa|brighton & hove albion|brighton|everton|west ham united|fulham|brentford|afc bournemouth|crystal palace|leeds united|sunderland|coventry city|ipswich town|nottingham forest|hull city|premierleague\.com|premier league)$/i;
+  /^(liverpool|arsenal|chelsea|manchester united|manchester city|tottenham hotspur|newcastle united|aston villa|brighton & hove albion|brighton|everton|west ham united|fulham|brentford|afc bournemouth|bournemouth|crystal palace|leeds united|sunderland|coventry city|ipswich town|nottingham forest|hull city|premierleague\.com|premier league)(\s+(fc|afc|football club))?$/i;
 
 const TIER1_PUBLISHERS =
-  /\b(bbc sport|bbc|the athletic|reuters|associated press|pa media|sky sports|the guardian|espn|the telegraph|telegraph|the times|financial times|itv sport|tnt sports)\b/i;
+  /\b(bbc sport|bbc|the athletic|the new york times|reuters|associated press|pa media|sky sports|the guardian|espn|the telegraph|telegraph|the times|financial times|itv sport|tnt sports)\b/i;
 
 const TIER2_PUBLISHERS =
-  /\b(the independent|independent|evening standard|london standard|liverpool echo|manchester evening news|sunderland echo|chronicle live|newcastle chronicle|birmingham mail|yorkshire evening post|coventry telegraph|east anglian daily times|sussex express|bournemouth echo|lancashire telegraph|the northern echo|getreading|irish times|scotsman|herald|bbc radio)\b/i;
+  /\b(the independent|independent|the i paper|evening standard|london standard|liverpool echo|manchester evening news|sunderland echo|chronicle live|newcastle chronicle|shields gazette|birmingham mail|birmingham live|yorkshire evening post|yorkshire post|leeds live|hull live|nottingham post|coventry telegraph|coventry live|the coventry observer|east anglian daily times|ipswich star|sussex express|sussexworld|the argus|bournemouth echo|west london sport|south london press|hamhigh|lancashire telegraph|the northern echo|getreading|irish times|scotsman|herald|bbc radio|dazn|bein sports|yahoo sports|racing post)\b/i;
 
 const TIER3_OPINION_PUBLISHERS =
-  /\b(football365|the mirror|daily mirror|mirror|daily mail|daily express|express|the sun|talksport|fourfourtwo|goal\.com|goal|90min|football\.london|metro|daily star)\b/i;
+  /\b(football365|the mirror|daily mirror|mirror|daily mail|daily express|express|the sun|talksport|fourfourtwo|goal\.com|goal|90min|football\.london|football london|metro|daily star|football fancast|we ain't got no history|roker report|cartilage free captain|spurs web|aston villa review)\b/i;
 
 const TIER4_AGGREGATOR_PUBLISHERS =
-  /\b(sports mole|givemesport|footballtransfers|teamtalk|caughtoffside|empire of the kop|rousing the kop|hitc|tbr football|sport witness|toffeeweb|football insider|liverpool\.com|bavarian football works|yardbarker|clutchpoints|onefootball|tribal football|footy accumulator|anfield watch|anfield index|pain in the arsenal|just arsenal|we ain't got no history|the chelsea chronicle)\b/i;
+  /\b(sports mole|givemesport|footballtransfers|teamtalk|caughtoffside|empire of the kop|rousing the kop|hitc|tbr football|sport witness|toffeeweb|football insider|liverpool\.com|bavarian football works|yardbarker|clutchpoints|onefootball|tribal football|footy accumulator|anfield watch|anfield index|pain in the arsenal|just arsenal|the chelsea chronicle|football ground guide|sportsgambler|ladbrokes|oddschecker|dave\.sport|vital football|3 added minutes|football league world|goodison news|vavel|sportytv)\b/i;
 
 export function getSourceFeedMetadata(feedId) {
   switch (feedId) {
