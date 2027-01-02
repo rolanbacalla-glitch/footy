@@ -8,13 +8,61 @@ import {
   Play,
   Newspaper,
   CheckCircle2,
+  ArrowUp,
 } from "lucide-react";
 import { PREMIER_LEAGUE_MANAGERS } from "../../data/premierLeagueManagers";
 import { extractEntityLinks } from "../../lib/tacticalInsights";
 import { SlidingSegmentedTabs } from "./SlidingSegmentedTabs";
 import ClubBadge from "./ClubBadge";
 
-const REFRESH_INTERVAL_MS = 3 * 60 * 1000;
+const DEFAULT_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const MATCHDAY_REFRESH_INTERVAL_MS = 2 * 60 * 1000;
+const BACKOFF_STEPS_MS = [60 * 1000, 2 * 60 * 1000, 5 * 60 * 1000, 10 * 60 * 1000];
+
+function isMatchdayWindow(activeMatch, nowMs = Date.now()) {
+  if (!activeMatch) return false;
+  if (activeMatch.isLive) return true;
+  if (!activeMatch.kickoffIso) return false;
+  const koMs = new Date(activeMatch.kickoffIso).getTime();
+  if (Number.isNaN(koMs)) return false;
+  const diffMs = koMs - nowMs;
+  // Tight cadence from 2h before kickoff through 3h after kickoff
+  return diffMs <= 2 * 60 * 60 * 1000 && diffMs >= -3 * 60 * 60 * 1000;
+}
+
+function getJitteredDelay(baseMs) {
+  const jitter = 0.9 + Math.random() * 0.2; // ±10% jitter to avoid thundering herds
+  return Math.round(baseMs * jitter);
+}
+
+function countNewArticleIds(nextPayload, currentPayload) {
+  if (!nextPayload || !currentPayload) return 0;
+  const existingIds = new Set();
+  for (const a of currentPayload.topStories || []) {
+    if (a?.id) existingIds.add(a.id);
+  }
+  for (const a of currentPayload.articles || []) {
+    if (a?.id) existingIds.add(a.id);
+  }
+  const seenNew = new Set();
+  for (const a of [...(nextPayload.topStories || []), ...(nextPayload.articles || [])]) {
+    if (a?.id && !existingIds.has(a.id)) seenNew.add(a.id);
+  }
+  return seenNew.size;
+}
+
+function formatCadenceCopy(payload) {
+  const secs = Number(payload?.refreshIntervalSeconds) || 300;
+  const mins = Math.max(1, Math.round(secs / 60));
+  const mode = payload?.cadenceMode;
+  if (mode === "matchday") {
+    return `Auto-updates every ${mins} minutes during matchdays`;
+  }
+  if (mode === "overnight") {
+    return `Auto-updates every ${mins} minutes overnight`;
+  }
+  return `Auto-updates every ${mins} minutes (faster on matchdays)`;
+}
 
 const FEED_TABS = [
   { id: "all", label: "All Sources" },
@@ -375,11 +423,21 @@ export default function ClubNewsView({
   const [selectedTopic, setSelectedTopic] = useState("all");
   const [sortMode, setSortMode] = useState("top");
   const [nowMs, setNowMs] = useState(0);
+  const [pendingUpdate, setPendingUpdate] = useState(null);
+  const [lastCheckedAt, setLastCheckedAt] = useState(null);
 
   const wireRef = useRef(null);
+  const topRef = useRef(null);
   const payloadRef = useRef(null);
+  const clientCacheRef = useRef(new Map());
+  const inFlightRef = useRef(null);
+  const failCountRef = useRef(0);
+  const lastCheckMsRef = useRef(0);
 
-  const loading = loadedClubId !== selectedClubId;
+  const isLiveMatch = Boolean(activeMatch?.isLive);
+  const activeKickoffIso = activeMatch?.kickoffIso || "";
+  const isCurrentClubPayload = payload?.teamId === selectedClubId;
+  const loading = !isCurrentClubPayload && loadedClubId !== selectedClubId;
   const clubInfo =
     PREMIER_LEAGUE_MANAGERS[selectedClubId] || PREMIER_LEAGUE_MANAGERS["364"];
 
@@ -411,84 +469,222 @@ export default function ClubNewsView({
     };
   }, []);
 
+  const runNewsRequest = useCallback(
+    async ({ mode = "background", clubId = selectedClubId, isActive = () => true } = {}) => {
+      const requestKey = `${clubId}:${mode === "manual" ? "manual" : "swr"}`;
+      if (inFlightRef.current && inFlightRef.current.key === requestKey) {
+        return inFlightRef.current.promise;
+      }
+
+      const cachedEntry = clientCacheRef.current.get(clubId);
+      const matchdayFlag = isMatchdayWindow(
+        { isLive: isLiveMatch, kickoffIso: activeKickoffIso },
+        Date.now()
+      );
+      const params = new URLSearchParams({ teamId: clubId });
+      if (matchdayFlag) params.set("matchday", "1");
+      if (mode === "manual") params.set("refresh", "1");
+
+      const headers = {};
+      if (mode !== "manual" && cachedEntry?.etag) {
+        headers["If-None-Match"] = cachedEntry.etag;
+      }
+
+      const promise = (async () => {
+        try {
+          if (mode === "manual" && isActive()) setRefreshing(true);
+
+          const res = await fetch(`/api/club-news?${params.toString()}`, {
+            headers,
+          });
+
+          const checkedTs = Date.now();
+          lastCheckMsRef.current = checkedTs;
+
+          if (res.status === 304) {
+            failCountRef.current = 0;
+            if (isActive()) {
+              setLastCheckedAt(new Date(checkedTs).toISOString());
+              setNowMs(checkedTs);
+              setError(null);
+            }
+            return { ok: true, notModified: true, payload: cachedEntry?.payload || null };
+          }
+
+          if (!res.ok) throw new Error(`Feed unavailable (HTTP ${res.status})`);
+          const data = await res.json();
+          const etag = res.headers.get("etag") || (data?.contentVersion ? `"${data.contentVersion}"` : null);
+
+          failCountRef.current = 0;
+          clientCacheRef.current.set(clubId, { payload: data, etag, checkedAt: checkedTs });
+
+          if (!isActive()) return { ok: true, payload: data };
+
+          const current = payloadRef.current;
+          const isSameClub = current?.teamId === clubId;
+
+          if (mode === "background" && isSameClub && current?.articles?.length > 0) {
+            const newCount = countNewArticleIds(data, current);
+            if (newCount > 0) {
+              setPendingUpdate({ payload: data, newCount });
+            } else {
+              // Silent update when only corroboration/timestamps refreshed
+              setPayload(data);
+            }
+          } else {
+            setPayload(data);
+            setPendingUpdate(null);
+          }
+
+          setLastCheckedAt(data?.fetchedAt || new Date(checkedTs).toISOString());
+          setNowMs(checkedTs);
+          setError(null);
+          setLoadedClubId(clubId);
+          return { ok: true, payload: data };
+        } catch (err) {
+          failCountRef.current = Math.min(failCountRef.current + 1, BACKOFF_STEPS_MS.length);
+          if (isActive() && payloadRef.current?.teamId !== clubId && !cachedEntry?.payload?.articles?.length) {
+            setError(err?.message || `Unable to load latest ${clubInfo.name} news.`);
+          }
+          if (isActive()) {
+            setLoadedClubId(clubId);
+          }
+          return { ok: false, error: err };
+        } finally {
+          if (inFlightRef.current?.promise === promise) {
+            inFlightRef.current = null;
+          }
+          if (isActive() && mode === "manual") {
+            setRefreshing(false);
+          }
+        }
+      })();
+
+      inFlightRef.current = { key: requestKey, promise };
+      return promise;
+    },
+    [selectedClubId, isLiveMatch, activeKickoffIso, clubInfo.name]
+  );
+
   const fetchNews = useCallback(
     async (forceRefresh = false) => {
-      try {
-        if (forceRefresh) setRefreshing(true);
-        setError(null);
-        const url = forceRefresh
-          ? `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}&refresh=1`
-          : `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}`;
-
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Feed unavailable (HTTP ${res.status})`);
-        const data = await res.json();
-        setPayload(data);
-        setNowMs(Date.now());
-      } catch (err) {
-        if (!payloadRef.current?.articles?.length) {
-          setError(
-            err?.message || `Unable to load latest ${clubInfo.name} news.`
-          );
-        }
-      } finally {
-        setLoadedClubId(selectedClubId);
-        setRefreshing(false);
-      }
+      await runNewsRequest({ mode: forceRefresh ? "manual" : "initial" });
     },
-    [selectedClubId, clubInfo.name]
+    [runNewsRequest]
   );
+
+  const handleApplyPendingUpdate = useCallback(() => {
+    if (!pendingUpdate?.payload) return;
+    setPayload(pendingUpdate.payload);
+    setPendingUpdate(null);
+    setLastCheckedAt(pendingUpdate.payload.fetchedAt || new Date().toISOString());
+    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [pendingUpdate]);
 
   useEffect(() => {
     let active = true;
+    let timeoutId = null;
+    const matchInfo = { isLive: isLiveMatch, kickoffIso: activeKickoffIso };
 
-    async function loadNews(forceRefresh = false) {
-      try {
-        if (forceRefresh && active) setRefreshing(true);
-        const url = forceRefresh
-          ? `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}&refresh=1`
-          : `/api/club-news?teamId=${encodeURIComponent(selectedClubId)}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Feed unavailable (HTTP ${res.status})`);
-        const data = await res.json();
-        if (active) {
-          setPayload(data);
-          setNowMs(Date.now());
-          setError(null);
-        }
-      } catch (err) {
-        if (active && !payloadRef.current?.articles?.length) {
-          setError(
-            err?.message || `Unable to load latest ${clubInfo.name} news.`
-          );
-        }
-      } finally {
-        if (active) {
-          setLoadedClubId(selectedClubId);
-          setRefreshing(false);
-        }
+    const getBaseIntervalMs = () => {
+      if (failCountRef.current > 0) {
+        return BACKOFF_STEPS_MS[Math.min(failCountRef.current - 1, BACKOFF_STEPS_MS.length - 1)];
       }
+      const serverSeconds = Number(
+        clientCacheRef.current.get(selectedClubId)?.payload?.refreshIntervalSeconds
+      );
+      if (Number.isFinite(serverSeconds) && serverSeconds >= 60) {
+        return isMatchdayWindow(matchInfo, Date.now())
+          ? Math.min(serverSeconds * 1000, MATCHDAY_REFRESH_INTERVAL_MS)
+          : serverSeconds * 1000;
+      }
+      return isMatchdayWindow(matchInfo, Date.now())
+        ? MATCHDAY_REFRESH_INTERVAL_MS
+        : DEFAULT_REFRESH_INTERVAL_MS;
+    };
+
+    const scheduleNext = () => {
+      if (timeoutId) window.clearTimeout(timeoutId);
+      if (!active || document.hidden) return;
+      const delay = getJitteredDelay(getBaseIntervalMs());
+      timeoutId = window.setTimeout(async () => {
+        if (!active || document.hidden) return;
+        await runNewsRequest({
+          mode: "background",
+          clubId: selectedClubId,
+          isActive: () => active,
+        });
+        scheduleNext();
+      }, delay);
+    };
+
+    const cachedEntry = clientCacheRef.current.get(selectedClubId);
+    const cacheHydrated = cachedEntry?.payload;
+    if (cacheHydrated) {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setPayload(cacheHydrated);
+        setLoadedClubId(selectedClubId);
+        setPendingUpdate(null);
+        setLastCheckedAt(cacheHydrated.fetchedAt || null);
+      });
+    } else {
+      Promise.resolve().then(() => {
+        if (!active) return;
+        setPendingUpdate(null);
+      });
     }
 
-    loadNews(false);
+    runNewsRequest({
+      mode: cacheHydrated ? "background" : "initial",
+      clubId: selectedClubId,
+      isActive: () => active,
+    }).finally(() => {
+      scheduleNext();
+    });
 
-    const intervalId = window.setInterval(() => {
-      if (document.visibilityState === "visible") loadNews(true);
-    }, REFRESH_INTERVAL_MS);
+    const handleVisibilityOrFocus = () => {
+      if (!active) return;
+      if (document.hidden) {
+        if (timeoutId) window.clearTimeout(timeoutId);
+        return;
+      }
+      const elapsed = Date.now() - (lastCheckMsRef.current || 0);
+      const minElapsed = isMatchdayWindow(matchInfo, Date.now())
+        ? MATCHDAY_REFRESH_INTERVAL_MS * 0.75
+        : DEFAULT_REFRESH_INTERVAL_MS * 0.75;
+      if (elapsed >= minElapsed) {
+        runNewsRequest({
+          mode: "background",
+          clubId: selectedClubId,
+          isActive: () => active,
+        }).finally(() => {
+          scheduleNext();
+        });
+      } else {
+        scheduleNext();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    window.addEventListener("focus", handleVisibilityOrFocus);
 
     return () => {
       active = false;
-      window.clearInterval(intervalId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.removeEventListener("focus", handleVisibilityOrFocus);
     };
-  }, [selectedClubId, clubInfo.name]);
+  }, [selectedClubId, isLiveMatch, activeKickoffIso, runNewsRequest]);
 
-  const allArticles = useMemo(() => payload?.articles || [], [payload]);
+  const activePayload = isCurrentClubPayload ? payload : null;
+  const allArticles = useMemo(() => activePayload?.articles || [], [activePayload]);
 
   const filteredArticles = useMemo(() => {
     const base =
       selectedFeed === "all"
         ? allArticles
-        : payload?.bySource?.[selectedFeed] || [];
+        : activePayload?.bySource?.[selectedFeed] || [];
 
     const byTopic =
       selectedTopic === "all"
@@ -506,9 +702,9 @@ export default function ClubNewsView({
       );
     }
     return sorted;
-  }, [allArticles, payload, selectedFeed, selectedTopic, sortMode]);
+  }, [allArticles, activePayload, selectedFeed, selectedTopic, sortMode]);
 
-  const topStoriesPool = useMemo(() => payload?.topStories || [], [payload]);
+  const topStoriesPool = useMemo(() => activePayload?.topStories || [], [activePayload]);
 
   const showTopShowcase =
     selectedFeed === "all" &&
@@ -539,14 +735,14 @@ export default function ClubNewsView({
   );
 
   const topicBreakdown = useMemo(() => {
-    const counts = payload?.categoryCounts || {};
+    const counts = activePayload?.categoryCounts || {};
     return [
       { id: "matchday", label: "Matchday", count: counts.matchday || 0 },
       { id: "transfers", label: "Transfers", count: counts.transfers || 0 },
       { id: "injuries", label: "Squad & Fitness", count: counts.injuries || 0 },
       { id: "video", label: "Video & Clips", count: counts.video || 0 },
     ].filter((t) => t.count > 0);
-  }, [payload]);
+  }, [activePayload]);
 
   const handleSelectTopicFromSidebar = (topicId) => {
     setSelectedFeed("all");
@@ -555,7 +751,7 @@ export default function ClubNewsView({
   };
 
   return (
-    <div className="w-full space-y-5">
+    <div ref={topRef} className="w-full space-y-5 scroll-mt-6">
       {/* Compact Unified Filter Toolbar */}
       <div className="kpi-deck-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -606,20 +802,37 @@ export default function ClubNewsView({
                 size="xs"
               />
             )}
-            {payload?.fetchedAt && (
+            {activePayload?.fetchedAt && (
               <span
                 className="text-xs text-[#6F727C] font-mono tabular-nums whitespace-nowrap hidden md:inline"
                 suppressHydrationWarning
               >
-                Updated {formatRelativeTime(payload.fetchedAt, nowMs)}
+                Updated {formatRelativeTime(lastCheckedAt || activePayload.fetchedAt, nowMs)}
               </span>
             )}
           </div>
         </div>
       </div>
 
+      {/* Non-disruptive New Stories Banner */}
+      {pendingUpdate && pendingUpdate.newCount > 0 && (
+        <div className="flex justify-center">
+          <button
+            type="button"
+            onClick={handleApplyPendingUpdate}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#D2F865]/15 hover:bg-[#D2F865]/25 border border-[#D2F865]/40 text-xs font-semibold text-[#D2F865] shadow-lg transition-colors cursor-pointer"
+          >
+            <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>
+              {pendingUpdate.newCount} new{" "}
+              {pendingUpdate.newCount === 1 ? "story" : "stories"} · Show latest
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Loading State */}
-      {loading && !payload && <NewsSkeleton />}
+      {loading && !activePayload && <NewsSkeleton />}
 
       {/* Error State */}
       {error && filteredArticles.length === 0 && (
@@ -1053,7 +1266,7 @@ export default function ClubNewsView({
             </h3>
             <div className="divide-y divide-white/[0.06]">
               {(
-                payload?.sourcesStatus || [
+                activePayload?.sourcesStatus || [
                   { id: "espn", name: "ESPN", ok: true },
                   { id: "bbc-sport", name: "BBC Sport", ok: true },
                   { id: "bbc-sport-pl", name: "BBC Sport PL", ok: true },
@@ -1084,7 +1297,7 @@ export default function ClubNewsView({
               ))}
             </div>
             <p className="text-[11px] text-[#6F727C] leading-relaxed pt-2 border-t border-white/[0.06]">
-              Headlines refresh every 3 minutes from club feeds, BBC Sport, ESPN, The Independent, Evening Standard, and UK press wires. Article links open directly on the publisher site.
+              {formatCadenceCopy(activePayload)} from club feeds, BBC Sport, ESPN, The Independent, Evening Standard, and UK press wires. Article links open directly on the publisher site.
             </p>
           </div>
         </aside>

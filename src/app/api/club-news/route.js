@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { PREMIER_LEAGUE_MANAGERS } from "../../../data/premierLeagueManagers";
 import {
   BROWSER_UA,
@@ -19,14 +20,106 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const CACHE_TTL_MS = 3 * 60 * 1000;
+const MANUAL_REFRESH_COOLDOWN_MS = 30 * 1000;
 const OG_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const MAX_NEWS_CACHE_ENTRIES = 30;
 const MAX_OG_CACHE_ENTRIES = 400;
 const MAX_OG_ENRICH_PER_CLUB = 8;
 
 const newsCache = new Map();
+const inFlightByTeam = new Map();
 const ogCache = new Map();
+
+function getUkDateParts(nowMs) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    hourCycle: "h23",
+  }).formatToParts(new Date(nowMs));
+  const map = {};
+  for (const p of parts) map[p.type] = Number(p.value);
+  return {
+    month: map.month || 1,
+    day: map.day || 1,
+    hour: Number.isFinite(map.hour) ? map.hour : 12,
+  };
+}
+
+function isTransferWindowActive(month, day) {
+  // Winter window (Jan 1 – Feb 3) and summer window (Jul 1 – Sep 2)
+  if (month === 1 || (month === 2 && day <= 3)) return true;
+  if (month === 7 || month === 8 || (month === 9 && day <= 2)) return true;
+  return false;
+}
+
+function getNewsCadencePolicy(nowMs, isMatchdayActive) {
+  if (isMatchdayActive) {
+    return {
+      mode: "matchday",
+      label: "matchday",
+      ttlMs: 2 * 60 * 1000,
+      staleMaxMs: 8 * 60 * 1000,
+      refreshIntervalSeconds: 120,
+      swrSeconds: 360,
+    };
+  }
+  const { month, day, hour } = getUkDateParts(nowMs);
+  const inTransferWindow = isTransferWindowActive(month, day);
+  if (inTransferWindow || (hour >= 7 && hour <= 23)) {
+    return {
+      mode: inTransferWindow ? "transfer" : "standard",
+      label: inTransferWindow ? "transfer window" : "standard",
+      ttlMs: 5 * 60 * 1000,
+      staleMaxMs: 15 * 60 * 1000,
+      refreshIntervalSeconds: 300,
+      swrSeconds: 600,
+    };
+  }
+  return {
+    mode: "overnight",
+    label: "overnight",
+    ttlMs: 10 * 60 * 1000,
+    staleMaxMs: 30 * 60 * 1000,
+    refreshIntervalSeconds: 600,
+    swrSeconds: 1200,
+  };
+}
+
+function computeContentVersion(topStories = [], articles = []) {
+  const sig = [
+    ...topStories.map((a) => `${a.id}:${a.corroborationCount || 1}`),
+    "|",
+    ...articles.map((a) => `${a.id}:${a.corroborationCount || 1}`),
+  ].join(",");
+  return createHash("sha1").update(sig).digest("hex").slice(0, 12);
+}
+
+function matchesIfNoneMatch(headerValue, etag) {
+  if (!headerValue || !etag) return false;
+  return headerValue
+    .split(",")
+    .map((part) => part.trim().replace(/^W\//, ""))
+    .some((candidate) => candidate === "*" || candidate === etag);
+}
+
+function buildJsonResponse(entry, policy, { cacheState, forceRefresh, ifNoneMatch }) {
+  const headers = {
+    ETag: entry.etag,
+    "X-News-Cache": cacheState,
+    "X-News-Cadence": policy.mode,
+    "Cache-Control": forceRefresh
+      ? "no-store"
+      : `public, max-age=30, s-maxage=${policy.refreshIntervalSeconds}, stale-while-revalidate=${policy.swrSeconds}`,
+  };
+
+  if (!forceRefresh && matchesIfNoneMatch(ifNoneMatch, entry.etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  return Response.json(entry.payload, { headers });
+}
 
 async function resolveGoogleNewsMetadata(googleRssUrl) {
   if (!googleRssUrl || !googleRssUrl.startsWith("https://news.google.com/rss/articles/")) {
@@ -111,41 +204,32 @@ async function resolveGoogleNewsMetadata(googleRssUrl) {
   return { realUrl, imageUrl };
 }
 
-export async function GET(request) {
-  const { searchParams } = new URL(request.url);
-  const rawTeamId = searchParams.get("teamId") || "364";
-  const teamId = PREMIER_LEAGUE_MANAGERS[rawTeamId] ? rawTeamId : "364";
-  const forceRefresh = searchParams.get("refresh") === "1";
-
-  const club = PREMIER_LEAGUE_MANAGERS[teamId];
-  const now = Date.now();
-
-  const cached = newsCache.get(teamId);
-  if (!forceRefresh && cached && now - cached.timestamp < CACHE_TTL_MS) {
-    return Response.json(cached.payload, {
-      headers: {
-        "Cache-Control": "public, s-maxage=180, stale-while-revalidate=360",
-      },
-    });
+async function fetchAndCacheClubNews(teamId, club, isMatchdayActive, forceNetwork) {
+  const existingFlight = inFlightByTeam.get(teamId);
+  if (existingFlight) {
+    return existingFlight;
   }
 
-  const newsSources = getNewsSourcesForClub(teamId);
+  const flight = (async () => {
+    const now = Date.now();
+    const policy = getNewsCadencePolicy(now, isMatchdayActive);
+    const newsSources = getNewsSourcesForClub(teamId);
 
-  const results = await Promise.allSettled(
-    newsSources.map(async (source) => {
-      const res = await fetch(source.url, {
-        headers: {
-          "User-Agent": BROWSER_UA,
-          Accept:
-            source.kind === "espn-json"
-              ? "application/json, */*"
-              : "application/rss+xml, application/xml, text/xml, */*",
-        },
-        signal: AbortSignal.timeout(7000),
-        ...(forceRefresh
-          ? { cache: "no-store" }
-          : { next: { revalidate: 180 } }),
-      });
+    const results = await Promise.allSettled(
+      newsSources.map(async (source) => {
+        const res = await fetch(source.url, {
+          headers: {
+            "User-Agent": BROWSER_UA,
+            Accept:
+              source.kind === "espn-json"
+                ? "application/json, */*"
+                : "application/rss+xml, application/xml, text/xml, */*",
+          },
+          signal: AbortSignal.timeout(7000),
+          ...(forceNetwork
+            ? { cache: "no-store" }
+            : { next: { revalidate: policy.refreshIntervalSeconds } }),
+        });
 
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
@@ -392,28 +476,96 @@ export async function GET(request) {
     topPublishers,
   };
 
-  const payload = {
-    club: club.name,
-    teamId,
-    manager: club.manager,
-    fetchedAt: new Date().toISOString(),
-    refreshIntervalSeconds: 180,
-    totalFound: deduped.length,
-    topStories,
-    articles: annotatedArticles,
-    bySource,
-    sourcesStatus,
-    sourceSummary,
-    categoryCounts,
-  };
+    const contentVersion = computeContentVersion(topStories, annotatedArticles);
+    const etag = `"${contentVersion}"`;
 
-  setBoundedMap(newsCache, teamId, { timestamp: now, payload }, MAX_NEWS_CACHE_ENTRIES);
+    const payload = {
+      club: club.name,
+      teamId,
+      manager: club.manager,
+      fetchedAt: new Date(now).toISOString(),
+      refreshIntervalSeconds: policy.refreshIntervalSeconds,
+      cadenceMode: policy.mode,
+      cadenceLabel: policy.label,
+      contentVersion,
+      totalFound: deduped.length,
+      topStories,
+      articles: annotatedArticles,
+      bySource,
+      sourcesStatus,
+      sourceSummary,
+      categoryCounts,
+    };
 
-  return Response.json(payload, {
-    headers: {
-      "Cache-Control": forceRefresh
-        ? "no-store"
-        : "public, s-maxage=180, stale-while-revalidate=360",
-    },
+    const entry = { timestamp: now, etag, payload };
+    setBoundedMap(newsCache, teamId, entry, MAX_NEWS_CACHE_ENTRIES);
+    return entry;
+  })();
+
+  inFlightByTeam.set(teamId, flight);
+  try {
+    return await flight;
+  } finally {
+    if (inFlightByTeam.get(teamId) === flight) {
+      inFlightByTeam.delete(teamId);
+    }
+  }
+}
+
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const rawTeamId = searchParams.get("teamId") || "364";
+  const teamId = PREMIER_LEAGUE_MANAGERS[rawTeamId] ? rawTeamId : "364";
+  const forceRefresh = searchParams.get("refresh") === "1";
+  const isMatchdayActive = searchParams.get("matchday") === "1";
+  const ifNoneMatch = request.headers.get("if-none-match");
+
+  const club = PREMIER_LEAGUE_MANAGERS[teamId];
+  const now = Date.now();
+  const policy = getNewsCadencePolicy(now, isMatchdayActive);
+  const cached = newsCache.get(teamId);
+
+  // Explicit manual refresh honors a short cooldown to protect upstream RSS feeds.
+  if (forceRefresh) {
+    if (cached && now - cached.timestamp < MANUAL_REFRESH_COOLDOWN_MS) {
+      return buildJsonResponse(cached, policy, {
+        cacheState: "COOLDOWN",
+        forceRefresh: true,
+        ifNoneMatch: null,
+      });
+    }
+    const entry = await fetchAndCacheClubNews(teamId, club, isMatchdayActive, true);
+    return buildJsonResponse(entry, policy, {
+      cacheState: "BYPASS",
+      forceRefresh: true,
+      ifNoneMatch: null,
+    });
+  }
+
+  // Fresh cache hit: instant response (or 304 if ETag matches).
+  if (cached && now - cached.timestamp < policy.ttlMs) {
+    return buildJsonResponse(cached, policy, {
+      cacheState: "HIT",
+      forceRefresh: false,
+      ifNoneMatch,
+    });
+  }
+
+  // Stale-while-revalidate window: return cached data immediately and refresh once in background.
+  if (cached && now - cached.timestamp < policy.staleMaxMs) {
+    void fetchAndCacheClubNews(teamId, club, isMatchdayActive, false).catch(() => {});
+    return buildJsonResponse(cached, policy, {
+      cacheState: "STALE",
+      forceRefresh: false,
+      ifNoneMatch,
+    });
+  }
+
+  // Cold miss (or expired beyond staleMaxMs): wait for single-flight fetch.
+  const entry = await fetchAndCacheClubNews(teamId, club, isMatchdayActive, false);
+  return buildJsonResponse(entry, policy, {
+    cacheState: "MISS",
+    forceRefresh: false,
+    ifNoneMatch,
   });
 }
