@@ -131,10 +131,16 @@ function MatchRow({ match, selectedClubId, onOpenMatch }) {
       type="button"
       onClick={() => canInspect && onOpenMatch && onOpenMatch(targetClubId, match.id)}
       disabled={!canInspect}
-      className={`group w-full text-left px-3.5 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 transition-colors ${
-        canInspect ? "cursor-pointer hover:bg-white/[0.04]" : "cursor-default"
-      } ${isSelectedClubInvolved ? "bg-[#D2F865]/[0.06]" : ""}`}
+      className={`group relative w-full text-left px-2 sm:px-3.5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 transition-colors ${
+        canInspect ? "cursor-pointer hover:bg-white/[0.035]" : "cursor-default"
+      } ${isSelectedClubInvolved ? "bg-[#D2F865]/[0.05]" : ""}`}
     >
+      {isSelectedClubInvolved && (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-0 bottom-0 w-0.5 bg-[#D2F865]"
+        />
+      )}
       {/* Left: Time / Live Clock / Full-Time Status */}
       <div className="sm:w-[88px] shrink-0 flex sm:flex-col items-center sm:items-start justify-between sm:justify-center gap-1">
         {isLive ? (
@@ -200,12 +206,12 @@ function MatchRow({ match, selectedClubId, onOpenMatch }) {
 
         {/* Score / Kickoff Anchor */}
         <div
-          className={`min-w-[60px] sm:min-w-[70px] px-2.5 py-1.5 rounded-xl text-center font-mono tabular-nums border ${
+          className={`min-w-[54px] sm:min-w-[64px] text-center font-mono tabular-nums ${
             isLive
-              ? "bg-[#FF2636]/14 border-[#FF2636]/35 text-white text-sm font-bold"
+              ? "px-2.5 py-1 rounded-full bg-[#FF2636]/15 border border-[#FF2636]/35 text-white text-sm font-bold"
               : isFinished
-              ? "bg-white/[0.06] border-white/[0.08] text-white text-sm font-semibold"
-              : "bg-white/[0.03] border-white/[0.06] text-[#B7BAC3] text-xs font-medium"
+              ? "text-white text-sm sm:text-[15px] font-semibold tracking-tight"
+              : "text-[#6F727C] text-xs font-medium"
           }`}
         >
           {isUpcoming && !match.isPostponed ? "vs" : match.isPostponed ? "—" : `${match.homeScore} – ${match.awayScore}`}
@@ -679,9 +685,9 @@ export default function ScoresFixturesView({
 
       {/* Content: Loading / Error / Empty / Collapsible Grouped Accordions */}
       {isLoading ? (
-        <div className="glass-card divide-y divide-white/[0.05] overflow-hidden">
+        <div className="border-t border-b border-white/[0.06] divide-y divide-white/[0.05]">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="px-5 py-4 flex items-center gap-4 animate-pulse">
+            <div key={idx} className="px-2 sm:px-3.5 py-4 flex items-center gap-4 animate-pulse">
               <div className="w-16 h-4 rounded bg-white/[0.07]" />
               <div className="flex-1 h-5 rounded bg-white/[0.05]" />
               <div className="w-32 h-4 rounded bg-white/[0.05] hidden lg:block" />
@@ -743,20 +749,17 @@ export default function ScoresFixturesView({
           </div>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-7 pt-1">
           {groupedSections.map((group) => {
             const isCollapsed = Boolean(collapsedGroups[group.key]);
             const groupLiveCount = group.matches.filter((m) => m.isLive).length;
             return (
-              <div
-                key={group.key}
-                className="glass-card overflow-hidden"
-              >
+              <div key={group.key}>
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={!isCollapsed}
-                  className="w-full px-4 sm:px-5 py-3 flex items-center justify-between gap-3 bg-white/[0.02] hover:bg-white/[0.04] border-b border-white/[0.06] transition-colors cursor-pointer text-left"
+                  className="w-full px-2 sm:px-3.5 py-2.5 flex items-center justify-between gap-3 hover:bg-white/[0.025] border-b border-white/[0.08] transition-colors cursor-pointer text-left"
                 >
                   <div className="flex items-baseline gap-2.5 min-w-0 flex-wrap">
                     <h3 className="font-display text-sm font-semibold text-white">
@@ -784,7 +787,7 @@ export default function ScoresFixturesView({
                 </button>
 
                 {!isCollapsed && (
-                  <div className="divide-y divide-white/[0.05]">
+                  <div className="divide-y divide-white/[0.05] border-b border-white/[0.05]">
                     {group.matches.map((match) => (
                       <MatchRow
                         key={match.id}
