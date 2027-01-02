@@ -152,6 +152,10 @@ async function fetchAndStoreRoster(cleanId, club, forceRefresh) {
       return a.name.localeCompare(b.name);
     });
 
+    if (players.length === 0) {
+      throw new Error("ESPN roster returned zero players");
+    }
+
     const payload = {
       teamId: club.id,
       clubName: club.name,

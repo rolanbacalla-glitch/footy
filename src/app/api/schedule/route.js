@@ -54,7 +54,7 @@ async function fetchAndStoreSchedule(teamId, clubInfo) {
     const fetches = COMPETITIONS.flatMap((compDef) => [
       fetch(
         `https://site.api.espn.com/apis/site/v2/sports/soccer/${compDef.slug}/teams/${teamId}/schedule?fixture=true`,
-        { headers: FETCH_HEADERS, next: { revalidate: 600 } }
+        { headers: FETCH_HEADERS, signal: AbortSignal.timeout(6000), next: { revalidate: 600 } }
       ).then(async (res) => ({
         compDef,
         isUpcoming: true,
@@ -62,7 +62,7 @@ async function fetchAndStoreSchedule(teamId, clubInfo) {
       })),
       fetch(
         `https://site.api.espn.com/apis/site/v2/sports/soccer/${compDef.slug}/teams/${teamId}/schedule`,
-        { headers: FETCH_HEADERS, next: { revalidate: 600 } }
+        { headers: FETCH_HEADERS, signal: AbortSignal.timeout(6000), next: { revalidate: 600 } }
       ).then(async (res) => ({
         compDef,
         isUpcoming: false,
@@ -169,6 +169,11 @@ async function fetchAndStoreSchedule(teamId, clubInfo) {
     const parsedRecent = Array.from(recentMap.values())
       .filter((item) => !liveMap.has(item.id))
       .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    const totalMatches = parsedLive.length + parsedUpcoming.length + parsedRecent.length;
+    if (totalMatches === 0) {
+      throw new Error("ESPN schedule returned zero matches across all competitions");
+    }
 
     const payload = {
       source: `ESPN Official Multi-Competition Feed (${clubInfo.name})`,

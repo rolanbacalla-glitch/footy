@@ -90,6 +90,10 @@ async function refreshStandingsFromUpstream() {
         "";
       const seasonLabel = formatSeasonLabel(seasonRaw) || getCurrentSeasonLabel();
 
+      if (table.length === 0) {
+        throw new Error("ESPN standings returned an empty table");
+      }
+
       const payload = {
         source: `${provider} (Tier ${tier})`,
         isLive: true,

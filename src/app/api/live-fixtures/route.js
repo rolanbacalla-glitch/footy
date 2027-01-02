@@ -881,7 +881,7 @@ export async function GET(request) {
       try {
         const summaryRes = await fetch(
           `https://site.api.espn.com/apis/site/v2/sports/soccer/${targetForLineups.competitionSlug}/summary?event=${encodeURIComponent(targetForLineups.rawEventId)}`,
-          { next: { revalidate: 30 } }
+          { signal: AbortSignal.timeout(5000), next: { revalidate: 30 } }
         );
         if (summaryRes.ok) {
           const summaryData = await summaryRes.json();

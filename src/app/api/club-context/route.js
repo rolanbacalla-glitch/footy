@@ -595,7 +595,7 @@ export async function GET(request) {
         try {
           const sumRes = await fetch(
             `https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/summary?event=${requestedOrFallbackId}`,
-            { headers: ESPN_HEADERS, next: { revalidate: 300 } }
+            { headers: ESPN_HEADERS, signal: AbortSignal.timeout(5000), next: { revalidate: 300 } }
           );
           if (sumRes.ok) {
             const candidate = await sumRes.json();
@@ -630,7 +630,7 @@ export async function GET(request) {
       try {
         const fallbackSumRes = await fetch(
           `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event=${pastEvents[0].id}`,
-          { headers: ESPN_HEADERS, next: { revalidate: 300 } }
+          { headers: ESPN_HEADERS, signal: AbortSignal.timeout(5000), next: { revalidate: 300 } }
         );
         if (fallbackSumRes.ok) {
           summaryData = await fallbackSumRes.json();

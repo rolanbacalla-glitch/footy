@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_TARGETS = new Set(["standings", "rosters", "schedules", "news"]);
 const ALL_CLUB_IDS = Object.keys(PREMIER_LEAGUE_MANAGERS);
-const BATCH_SIZE = 3;
+const BATCH_SIZE = 2;
+const BATCH_DELAY_MS = 250;
 const WARM_TIMEOUT_MS = 12000;
 
 function isAuthorized(request) {
@@ -44,6 +45,9 @@ function getSafeLocalBaseUrl() {
 async function warmInBatches(items, worker) {
   const summary = { ok: 0, failed: 0 };
   for (let i = 0; i < items.length; i += BATCH_SIZE) {
+    if (i > 0) {
+      await new Promise((resolve) => setTimeout(resolve, BATCH_DELAY_MS));
+    }
     const batch = items.slice(i, i + BATCH_SIZE);
     const settled = await Promise.allSettled(batch.map(worker));
     for (const r of settled) {

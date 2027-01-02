@@ -390,7 +390,7 @@ async function fetchAndCacheClubNews(teamId, club, isMatchdayActive, forceNetwor
   const usedIds = new Set();
   const publisherCounts = new Map();
 
-  // Pass 1: Major & press Top Stories — Tier 1/2 with clean imagery (max 2 per publisher across all 4 slots).
+  // Pass 1: Tier 1/2 Top Stories with clean imagery (max 2 per publisher for source diversity).
   for (const item of rankedArticles) {
     if (topStories.length >= 4) break;
     if (!item.imageUrl || item.isVideo || (item.sourceTier || 4) > 2) continue;
@@ -401,7 +401,17 @@ async function fetchAndCacheClubNews(teamId, club, isMatchdayActive, forceNetwor
     publisherCounts.set(item.publisher, pCount + 1);
   }
 
-  // Pass 2: Still prefer Tier 1/2 factual stories (even without image) before letting opinion/rumor into Top Stories.
+  // Pass 2: Fill remaining Top Stories slots with other Tier 1/2 imaged stories (keeps 4/4 cards visually complete across all 20 clubs).
+  if (topStories.length < 4) {
+    for (const item of rankedArticles) {
+      if (topStories.length >= 4) break;
+      if (usedIds.has(item.id) || !item.imageUrl || item.isVideo || (item.sourceTier || 4) > 2) continue;
+      topStories.push({ ...item, isImportant: true });
+      usedIds.add(item.id);
+    }
+  }
+
+  // Pass 3: Tier 1/2 factual stories even without image if fewer than 4 imaged stories exist.
   if (topStories.length < 4) {
     for (const item of rankedArticles) {
       if (topStories.length >= 4) break;
@@ -510,9 +520,15 @@ async function fetchAndCacheClubNews(teamId, club, isMatchdayActive, forceNetwor
     };
 
     const entry = { timestamp: now, etag, payload };
-    setBoundedMap(newsCache, teamId, entry, MAX_NEWS_CACHE_ENTRIES);
-    writeNewsCacheL2(teamId, entry, policy.ttlMs);
-    return entry;
+    const existingEntry = newsCache.get(teamId);
+    if (deduped.length > 0 || !existingEntry?.payload?.totalFound) {
+      if (deduped.length > 0) {
+        setBoundedMap(newsCache, teamId, entry, MAX_NEWS_CACHE_ENTRIES);
+        writeNewsCacheL2(teamId, entry, policy.ttlMs);
+      }
+      return entry;
+    }
+    return existingEntry;
   })();
 
   inFlightByTeam.set(teamId, flight);

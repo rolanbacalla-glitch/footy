@@ -584,7 +584,25 @@ export function computeImportanceScore(item, club, nowMs) {
 
   const titleLower = item.title.toLowerCase();
   const clubLower = club.name.toLowerCase();
-  const shortTokens = clubLower.split(/\s+/).filter((t) => t.length >= 4);
+  const genericWords = new Set([
+    "united",
+    "city",
+    "town",
+    "albion",
+    "athletic",
+    "rovers",
+    "wanderers",
+    "county",
+    "hotspur",
+    "north",
+    "south",
+    "west",
+    "east",
+    "club",
+  ]);
+  const shortTokens = clubLower
+    .split(/\s+/)
+    .filter((t) => t.length >= 4 && !genericWords.has(t));
   const titleMentionsClub =
     titleLower.includes(clubLower) ||
     titleLower.includes(club.manager.toLowerCase()) ||
