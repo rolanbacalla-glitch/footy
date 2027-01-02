@@ -406,30 +406,27 @@ export default function TimeMachineView({
     if (outcome === "L") {
       return {
         label: "LOSS",
-        badge: "bg-[#F26E7C]/15 text-[#F26E7C] border-[#F26E7C]/35",
+        text: "text-[#F26E7C]",
         score: "text-[#F26E7C]",
-        accent: "border-l-[#F26E7C]/70",
       };
     }
     if (outcome === "D") {
       return {
         label: "DRAW",
-        badge: "bg-[#F4BA5B]/15 text-[#F4BA5B] border-[#F4BA5B]/35",
+        text: "text-[#F4BA5B]",
         score: "text-[#F4BA5B]",
-        accent: "border-l-[#F4BA5B]/70",
       };
     }
     return {
       label: "WIN",
-      badge: "bg-[#D2F865]/15 text-[#D2F865] border-[#D2F865]/35",
+      text: "text-[#D2F865]",
       score: "text-[#D2F865]",
-      accent: "border-l-[#D2F865]/70",
     };
   };
 
   if (!selectedMatch) {
     return (
-      <div className="kpi-deck-card p-10 text-center space-y-2">
+      <div className="py-12 border-t border-b border-white/[0.06] text-center space-y-2">
         <p className="text-sm font-medium text-white">
           No recent completed matches found for {clubName}.
         </p>
@@ -467,9 +464,7 @@ export default function TimeMachineView({
                   }
                 }}
                 aria-pressed={isSelected}
-                className={`text-left p-5 rounded-[24px] transition-all cursor-pointer flex flex-col justify-between border border-l-2 outline-none focus-visible:ring-2 focus-visible:ring-[#D2F865]/60 ${
-                  style.accent
-                } ${
+                className={`text-left p-5 rounded-[24px] transition-all cursor-pointer flex flex-col justify-between border outline-none focus-visible:ring-2 focus-visible:ring-[#D2F865]/60 ${
                   isSelected
                     ? "glass-crimson-card ring-1 ring-[#D2F865]/30"
                     : "glass-card hover:border-white/15"
@@ -477,12 +472,15 @@ export default function TimeMachineView({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-[#8A8D96] mb-2">
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
                       <span className="font-mono tabular-nums shrink-0">{match.date}</span>
                       {typeof match.isHome === "boolean" && (
-                        <span className="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] font-mono text-[10px] font-semibold uppercase tracking-wider text-white/75 shrink-0">
-                          {match.isHome ? "HOME" : "AWAY"}
-                        </span>
+                        <>
+                          <span className="text-white/20" aria-hidden="true">·</span>
+                          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-white/75 shrink-0">
+                            {match.isHome ? "HOME" : "AWAY"}
+                          </span>
+                        </>
                       )}
                     </div>
                     <span className="truncate ml-1">{match.venue}</span>
@@ -509,7 +507,7 @@ export default function TimeMachineView({
                       />
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full border font-mono text-[10px] font-bold uppercase tracking-wider shrink-0 ${style.badge}`}
+                      className={`font-mono text-[10px] font-bold uppercase tracking-wider shrink-0 mt-1 ${style.text}`}
                     >
                       {style.label}
                     </span>
@@ -709,7 +707,7 @@ export default function TimeMachineView({
       </div>
 
       {/* Right 4 Cols: OBV Leaderboard */}
-      <div className="xl:col-span-4 space-y-5">
+      <div className="xl:col-span-4 space-y-6">
         <div className="glass-card p-5 grid grid-cols-2 divide-x divide-white/[0.07]">
           <div className="pr-4">
             <span className="text-[11px] text-[#8A8D96] block">
@@ -723,7 +721,7 @@ export default function TimeMachineView({
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] text-[#8A8D96] block">Final Score</span>
               <span
-                className={`px-1.5 py-0.5 rounded-full border font-mono text-[9px] font-bold uppercase tracking-wider ${selectedOutcomeStyle.badge}`}
+                className={`font-mono text-[10px] font-bold uppercase tracking-wider ${selectedOutcomeStyle.text}`}
               >
                 {selectedOutcomeStyle.label}
               </span>
@@ -734,8 +732,8 @@ export default function TimeMachineView({
           </div>
         </div>
 
-        <div className="glass-card p-5 space-y-3">
-          <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
             <h3 className="font-display text-sm font-semibold text-white">
               On-Ball Value Leaders
             </h3>

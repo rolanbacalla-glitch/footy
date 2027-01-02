@@ -696,16 +696,16 @@ export default function LiveScoreboard({
 
           <div className="flex items-center gap-2 text-[11px] flex-wrap">
             {!isEuropean && selectedRank && (
-              <span className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[#8E8E93]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#30D158]" />
+              <span className="hidden lg:flex items-center gap-1.5 text-[#8E8E93] tabular-nums">
                 <span className="text-white font-semibold">
                   {club.shortName} #{selectedRank}
-                </span>{" "}
-                ({selectedPts} pts)
+                </span>
+                <span>({selectedPts} pts)</span>
                 {oppRank && (
                   <>
                     <span className="text-white/30">vs</span>
-                    <span className="text-white/80 font-medium">#{oppRank}</span> ({oppPts} pts)
+                    <span className="text-white/80 font-medium">#{oppRank}</span>
+                    <span>({oppPts} pts)</span>
                   </>
                 )}
               </span>
@@ -861,7 +861,7 @@ export default function LiveScoreboard({
                   </span>
                 </div>
               ) : isMatchHalfTime(liveMatchFromApi || activeMatch) ? (
-                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-white/80 mt-1.5 sm:mt-2 px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/[0.1]">
+                <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-white/80 mt-1.5 sm:mt-2">
                   HT
                 </span>
               ) : (
@@ -1085,10 +1085,10 @@ export default function LiveScoreboard({
                   return (
                     <div
                       key={side}
-                      className="rounded-2xl border border-white/[0.08] bg-[#121317] overflow-hidden flex flex-col"
+                      className="flex flex-col border-t border-white/[0.08] lg:border-t-0"
                     >
                       {/* Team Sheet Header */}
-                      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-white/[0.03] border-b border-white/[0.07]">
+                      <div className="flex items-center justify-between gap-2 px-1 py-2.5 border-b border-white/[0.08]">
                         <div className="flex items-center gap-2 min-w-0">
                           <ClubBadge
                             clubId={
@@ -1330,8 +1330,8 @@ export default function LiveScoreboard({
                 })}
               </div>
             ) : (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#121317] overflow-hidden text-xs text-[#B7BAC3]">
-                <p className="px-3.5 py-3 bg-white/[0.02] border-b border-white/[0.07]">
+              <div className="border-t border-white/[0.08] text-xs text-[#B7BAC3]">
+                <p className="px-1 py-3 border-b border-white/[0.06]">
                   Official starting XIs have not been published by the match feed yet.
                   This scoreboard checks automatically every 45 seconds and will populate
                   both starting line-ups, formations, and substitutes as soon as they are released.

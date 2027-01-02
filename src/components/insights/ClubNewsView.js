@@ -333,7 +333,7 @@ function NewsSkeleton() {
             <div className="h-4 w-full bg-white/[0.06] rounded" />
           </div>
         </div>
-        <div className="lg:col-span-5 kpi-deck-card p-5 divide-y divide-white/[0.06] animate-pulse flex flex-col justify-between">
+        <div className="lg:col-span-5 divide-y divide-white/[0.06] animate-pulse flex flex-col justify-between border-t border-b border-white/[0.06] lg:border-t-0 lg:border-b-0">
           {[1, 2, 3].map((i) => (
             <div key={i} className="py-4 first:pt-0 last:pb-0 flex gap-4">
               <div className="flex-1 space-y-2.5">
@@ -347,9 +347,9 @@ function NewsSkeleton() {
         </div>
       </div>
 
-      <div className="kpi-deck-card divide-y divide-white/[0.06] animate-pulse">
+      <div className="border-t border-b border-white/[0.06] divide-y divide-white/[0.06] animate-pulse">
         {[1, 2, 3].map((i) => (
-          <div key={i} className="p-5 flex gap-4 justify-between">
+          <div key={i} className="py-5 px-1 flex gap-4 justify-between">
             <div className="flex-1 space-y-2.5">
               <div className="h-3 w-36 bg-white/[0.08] rounded" />
               <div className="h-4 w-3/4 bg-white/[0.1] rounded" />
@@ -856,7 +856,7 @@ export default function ClubNewsView({
 
       {/* Empty State */}
       {!loading && filteredArticles.length === 0 && !error && (
-        <div className="kpi-deck-card p-10 text-center space-y-2">
+        <div className="py-12 border-t border-b border-white/[0.06] text-center space-y-2">
           <Newspaper className="w-6 h-6 text-[#5E616B] mx-auto" />
           <p className="text-sm font-medium text-white">
             No stories match this filter.
@@ -952,11 +952,11 @@ export default function ClubNewsView({
             </article>
 
             {/* 3 Important Secondary Stories (5 Columns) */}
-            <div className="lg:col-span-5 kpi-deck-card p-5 flex flex-col justify-between divide-y divide-white/[0.07]">
+            <div className="lg:col-span-5 flex flex-col justify-between divide-y divide-white/[0.07] border-t border-white/[0.07] lg:border-t-0">
               {secondaryTopArticles.map((article) => (
                 <article
                   key={article.id}
-                  className="py-4 first:pt-0 last:pb-0 flex-1 flex flex-col justify-center group"
+                  className="py-4 lg:first:pt-0 last:pb-0 flex-1 flex flex-col justify-center group"
                 >
                   <a
                     href={isSafeExternalUrl(article.url) ? article.url : "#"}
@@ -1092,13 +1092,13 @@ export default function ClubNewsView({
                 </span>
               </div>
 
-              <div className="kpi-deck-card divide-y divide-white/[0.06]">
+              <div className="border-t border-b border-white/[0.08] divide-y divide-white/[0.06]">
                 {wireArticles.map((article) => {
                   const hasThumb = Boolean(isSafeExternalUrl(article.imageUrl));
                   return (
                     <article
                       key={article.id}
-                      className="p-4 sm:p-5 hover:bg-white/[0.025] transition-colors group"
+                      className="py-4 sm:py-5 px-1 sm:px-2 hover:bg-white/[0.025] transition-colors group"
                     >
                       <a
                         href={isSafeExternalUrl(article.url) ? article.url : "#"}
@@ -1148,11 +1148,11 @@ export default function ClubNewsView({
         </section>
 
         {/* Right 4-Col Club Context & Video Rail */}
-        <aside className="xl:col-span-4 space-y-5">
+        <aside className="xl:col-span-4 space-y-8 xl:pl-3">
           {/* Watch & Highlights (Only when real video stories exist) */}
           {videoClips.length > 0 && (
-            <div className="kpi-deck-card p-5 space-y-4">
-              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+            <div className="space-y-4">
+              <div className="flex items-baseline justify-between gap-2 pb-2.5 border-b border-white/[0.08]">
                 <h3 className="font-display text-sm font-semibold text-white">
                   Watch & Clips
                 </h3>
@@ -1192,8 +1192,8 @@ export default function ClubNewsView({
 
           {/* Clickable Topic Counts */}
           {topicBreakdown.length > 0 && (
-            <div className="kpi-deck-card p-5 space-y-3">
-              <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.06]">
+            <div className="space-y-3">
+              <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.08]">
                 Browse by Topic
               </h3>
               <div className="divide-y divide-white/[0.06]">
@@ -1226,8 +1226,8 @@ export default function ClubNewsView({
           )}
 
           {/* Club Technical Profile */}
-          <div className="kpi-deck-card p-5 space-y-3.5">
-            <div className="flex items-center gap-2.5 pb-2.5 border-b border-white/[0.06]">
+          <div className="space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-white/[0.08]">
               <ClubBadge
                 clubId={clubInfo.id}
                 name={clubInfo.name}
@@ -1260,8 +1260,8 @@ export default function ClubNewsView({
           </div>
 
           {/* Live News Sources */}
-          <div className="kpi-deck-card p-5 space-y-3">
-            <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.06]">
+          <div className="space-y-3">
+            <h3 className="font-display text-sm font-semibold text-white pb-2.5 border-b border-white/[0.08]">
               News Sources
             </h3>
             <div className="divide-y divide-white/[0.06]">

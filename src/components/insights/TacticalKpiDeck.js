@@ -561,8 +561,8 @@ export default function TacticalKpiDeck({
 
       {/* Why Momentum Shifted — Plain-English Inflection Callouts */}
       {momentumShifts.length > 0 && (
-        <div className="kpi-deck-card p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+        <div className="pt-4 border-t border-white/[0.08] space-y-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pb-1">
             <h3 className="text-[13px] font-medium text-white">
               Why momentum shifted
             </h3>

@@ -905,8 +905,8 @@ export default function TransferScoutView({ selectedClub, activeMatch }) {
           </div>
         </div>
 
-        <div className="glass-card p-5 space-y-3">
-          <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+        <div className="space-y-3 pt-1">
+          <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
             <h3 className="font-display text-sm font-semibold text-white">
               Shortlist ({filteredCandidates.length})
             </h3>

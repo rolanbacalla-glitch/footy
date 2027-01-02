@@ -129,23 +129,23 @@ export default function FixturesView({
 
       {/* Month-by-Month Fixture Groups */}
       {groupedByMonth.length === 0 ? (
-        <div className="glass-card p-10 text-center text-sm text-[#8A8D96]">
+        <div className="py-12 border-t border-b border-white/[0.06] text-center text-sm text-[#8A8D96]">
           No {scope === "upcoming" ? "upcoming fixtures" : "recent results"} match the selected filters.
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-8 pt-1">
           {groupedByMonth.map(([monthLabel, items]) => (
-            <div key={monthLabel} className="space-y-3">
-              <div className="flex items-center justify-between px-1">
+            <div key={monthLabel}>
+              <div className="flex items-baseline justify-between px-1 pb-2.5 border-b border-white/[0.08]">
                 <h2 className="font-display text-sm sm:text-base font-semibold text-white tracking-tight">
                   {monthLabel}
                 </h2>
-                <span className="font-mono text-[11px] text-[#8A8D96]">
+                <span className="font-mono text-[11px] text-[#8A8D96] tabular-nums">
                   {items.length} {items.length === 1 ? "match" : "matches"}
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-10">
                 {items.map((fx) => {
                   const dateObj = fx.date ? new Date(fx.date) : null;
                   const dateStr =
@@ -194,9 +194,9 @@ export default function FixturesView({
                       key={fx.id}
                       type="button"
                       onClick={() => onSelectFixture && onSelectFixture(fx.id)}
-                      className="glass-tile p-4 text-left flex items-center justify-between gap-3 group cursor-pointer"
+                      className="w-full py-4 px-1.5 sm:px-2 border-b border-white/[0.06] hover:bg-white/[0.025] text-left flex items-center justify-between gap-3 group cursor-pointer transition-colors"
                     >
-                      <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-center gap-3.5 min-w-0">
                         <ClubBadge
                           clubId={fx.opponentId}
                           name={oppName}
@@ -206,7 +206,7 @@ export default function FixturesView({
                         />
 
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mb-0.5">
                             {(isLive || isFinished) && (
                               <>
                                 <span
@@ -214,7 +214,7 @@ export default function FixturesView({
                                     isLive ? "text-[#FF4D5A] font-bold" : "text-[#8A8D96]"
                                   }`}
                                 >
-                                  {isLive ? (
+                                  {isLive && (
                                     <span
                                       className="relative flex h-1.5 w-1.5 shrink-0"
                                       aria-hidden="true"
@@ -222,11 +222,6 @@ export default function FixturesView({
                                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF2636] opacity-75" />
                                       <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#FF2636]" />
                                     </span>
-                                  ) : (
-                                    <span
-                                      className="w-1.5 h-1.5 rounded-full shrink-0 bg-[#6F727C]"
-                                      aria-hidden="true"
-                                    />
                                   )}
                                   <span>{isLive ? "Live" : "Finished"}</span>
                                 </span>
@@ -236,21 +231,24 @@ export default function FixturesView({
                               </>
                             )}
                             <span
-                              className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${
+                              className={`font-mono text-[10px] font-semibold uppercase tracking-wider ${
                                 isEuropean
-                                  ? "bg-[#637AE0]/20 text-[#A5B8FF] border border-[#637AE0]/30"
+                                  ? "text-[#A5B8FF]"
                                   : isCup
-                                    ? "bg-[#F4BA5B]/15 text-[#FCD38D] border border-[#F4BA5B]/30"
-                                    : "bg-white/[0.06] text-white/80 border border-white/[0.08]"
+                                    ? "text-[#FCD38D]"
+                                    : "text-[#B7BAC3]"
                               }`}
                             >
                               {derivedCode}
+                            </span>
+                            <span className="text-white/20" aria-hidden="true">
+                              ·
                             </span>
                             <span className="text-[10px] font-mono uppercase tracking-wider text-[#8A8D96]">
                               {fx.isHome ? "Home" : "Away"}
                             </span>
                             {fx.venue && (
-                              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#6F727C] truncate">
+                              <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-[#6F727C] truncate ml-1">
                                 <MapPin className="w-3 h-3 shrink-0" />
                                 <span className="truncate max-w-[160px]">{fx.venue}</span>
                               </span>
@@ -261,7 +259,7 @@ export default function FixturesView({
                             {fx.isHome ? `${clubName} vs ${oppName}` : `${oppName} vs ${clubName}`}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[11px] text-[#8A8D96]">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-0.5 text-[11px] text-[#8A8D96]">
                             <span className="inline-flex items-center gap-1 font-mono tabular-nums">
                               <Clock className="w-3 h-3 text-[#6F727C]" />
                               {dateStr} · {timeStr}
@@ -279,20 +277,18 @@ export default function FixturesView({
                       <div className="flex items-center gap-2 shrink-0">
                         {scope === "recent" && fx.score ? (
                           <span
-                            className={`px-2.5 py-1 rounded-lg font-mono text-xs font-bold tabular-nums border ${
+                            className={`font-mono text-sm font-bold tabular-nums ${
                               fx.result === "W"
-                                ? "bg-[#30D158]/15 border-[#30D158]/35 text-[#A7E87A]"
+                                ? "text-[#A7E87A]"
                                 : fx.result === "L"
-                                  ? "bg-[#FF453A]/15 border-[#FF453A]/35 text-[#F2858E]"
-                                  : "bg-white/[0.06] border-white/[0.1] text-white/85"
+                                  ? "text-[#F2858E]"
+                                  : "text-white/85"
                             }`}
                           >
                             {fx.score}
                           </span>
                         ) : (
-                          <span className="w-8 h-8 rounded-xl bg-white/[0.04] group-hover:bg-[#D2F865]/15 border border-white/[0.07] group-hover:border-[#D2F865]/35 flex items-center justify-center text-[#8A8D96] group-hover:text-[#D2F865] transition-colors">
-                            <ArrowUpRight className="w-4 h-4" />
-                          </span>
+                          <ArrowUpRight className="w-4 h-4 text-[#6F727C] group-hover:text-[#D2F865] transition-colors" />
                         )}
                       </div>
                     </button>

@@ -213,10 +213,10 @@ export default function StandingsTable({ selectedClubId = "364", onSelectClub })
   return (
     <section
       aria-label="Premier League standings"
-      className="glass-card-deep p-5 sm:p-6 space-y-5"
+      className="space-y-4"
     >
       {/* Top Bar: Clean Title, Filters & Search */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/[0.06]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/[0.08]">
         <div>
           <div className="flex items-baseline gap-3 flex-wrap">
             <h2 className="font-display text-lg font-semibold text-white tracking-tight">
