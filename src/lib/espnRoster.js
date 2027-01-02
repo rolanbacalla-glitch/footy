@@ -1,11 +1,14 @@
 import { PREMIER_LEAGUE_MANAGERS } from "../data/premierLeagueManagers";
+import { readClubDataCacheL2, writeClubDataCacheL2 } from "./pbCache";
 
 export const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
 const ROSTER_TTL_MS = 15 * 60 * 1000;
+const ROSTER_L2_STALE_MAX_MS = 24 * 60 * 60 * 1000;
 const MAX_ROSTER_CACHE_ENTRIES = 30;
 const rosterCache = new Map();
+const rosterInFlight = new Map();
 
 function setBoundedRosterCache(key, value) {
   if (rosterCache.has(key)) {
@@ -105,6 +108,83 @@ const POSITION_SORT_ORDER = {
   CF: 3,
 };
 
+async function fetchAndStoreRoster(cleanId, club, forceRefresh) {
+  const existing = rosterInFlight.get(cleanId);
+  if (existing) return existing;
+
+  const flight = (async () => {
+    const now = Date.now();
+    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/${encodeURIComponent(
+      cleanId
+    )}/roster`;
+
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": BROWSER_UA,
+        Accept: "application/json, */*",
+      },
+      signal: AbortSignal.timeout(6000),
+      ...(forceRefresh ? { cache: "no-store" } : { next: { revalidate: 900 } }),
+    });
+
+    if (!res.ok) {
+      throw new Error(`ESPN roster returned HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const seenIds = new Set();
+    const players = [];
+
+    for (const raw of extractRawAthletes(data)) {
+      const normalized = normalizeAthleteEntry(raw, club);
+      if (!normalized || seenIds.has(normalized.id)) continue;
+      seenIds.add(normalized.id);
+      players.push(normalized);
+    }
+
+    players.sort((a, b) => {
+      const orderA = POSITION_SORT_ORDER[a.pos] ?? 4;
+      const orderB = POSITION_SORT_ORDER[b.pos] ?? 4;
+      if (orderA !== orderB) return orderA - orderB;
+      const jerseyA = parseInt(a.jersey, 10);
+      const jerseyB = parseInt(b.jersey, 10);
+      if (!Number.isNaN(jerseyA) && !Number.isNaN(jerseyB)) return jerseyA - jerseyB;
+      return a.name.localeCompare(b.name);
+    });
+
+    const payload = {
+      teamId: club.id,
+      clubName: club.name,
+      shortName: club.shortName,
+      source: "ESPN Premier League Roster",
+      isLive: true,
+      updatedAt: new Date(now).toISOString(),
+      count: players.length,
+      players,
+    };
+
+    setBoundedRosterCache(cleanId, { timestamp: now, payload });
+    writeClubDataCacheL2(`roster:${cleanId}`, {
+      kind: "roster",
+      teamId: cleanId,
+      source: payload.source,
+      payload,
+      ttlMs: ROSTER_TTL_MS,
+      timestamp: now,
+    });
+    return payload;
+  })();
+
+  rosterInFlight.set(cleanId, flight);
+  try {
+    return await flight;
+  } finally {
+    if (rosterInFlight.get(cleanId) === flight) {
+      rosterInFlight.delete(cleanId);
+    }
+  }
+}
+
 export async function getClubRoster(teamId, { forceRefresh = false } = {}) {
   const cleanId = String(teamId || "").trim();
   const club = PREMIER_LEAGUE_MANAGERS[cleanId];
@@ -118,57 +198,33 @@ export async function getClubRoster(teamId, { forceRefresh = false } = {}) {
     return cached.payload;
   }
 
-  const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/${encodeURIComponent(
-    cleanId
-  )}/roster`;
-
-  const res = await fetch(url, {
-    headers: {
-      "User-Agent": BROWSER_UA,
-      Accept: "application/json, */*",
-    },
-    signal: AbortSignal.timeout(6000),
-    ...(forceRefresh ? { cache: "no-store" } : { next: { revalidate: 900 } }),
-  });
-
-  if (!res.ok) {
-    throw new Error(`ESPN roster returned HTTP ${res.status}`);
+  // Layer 2 (PocketBase) check on cold Layer 1 miss (survives server restarts & outages).
+  if (!forceRefresh && !cached) {
+    const l2Entry = await readClubDataCacheL2(`roster:${cleanId}`);
+    if (l2Entry?.payload?.players?.length) {
+      setBoundedRosterCache(cleanId, {
+        timestamp: l2Entry.timestamp,
+        payload: l2Entry.payload,
+      });
+      const l2Age = now - l2Entry.timestamp;
+      if (l2Age < ROSTER_TTL_MS) {
+        return l2Entry.payload;
+      }
+      if (l2Age < ROSTER_L2_STALE_MAX_MS) {
+        void fetchAndStoreRoster(cleanId, club, false).catch(() => {});
+        return l2Entry.payload;
+      }
+    }
   }
 
-  const data = await res.json();
-  const seenIds = new Set();
-  const players = [];
-
-  for (const raw of extractRawAthletes(data)) {
-    const normalized = normalizeAthleteEntry(raw, club);
-    if (!normalized || seenIds.has(normalized.id)) continue;
-    seenIds.add(normalized.id);
-    players.push(normalized);
+  try {
+    return await fetchAndStoreRoster(cleanId, club, forceRefresh);
+  } catch (err) {
+    if (cached?.payload?.players?.length) {
+      return cached.payload;
+    }
+    throw err;
   }
-
-  players.sort((a, b) => {
-    const orderA = POSITION_SORT_ORDER[a.pos] ?? 4;
-    const orderB = POSITION_SORT_ORDER[b.pos] ?? 4;
-    if (orderA !== orderB) return orderA - orderB;
-    const jerseyA = parseInt(a.jersey, 10);
-    const jerseyB = parseInt(b.jersey, 10);
-    if (!Number.isNaN(jerseyA) && !Number.isNaN(jerseyB)) return jerseyA - jerseyB;
-    return a.name.localeCompare(b.name);
-  });
-
-  const payload = {
-    teamId: club.id,
-    clubName: club.name,
-    shortName: club.shortName,
-    source: "ESPN Premier League Roster",
-    isLive: true,
-    updatedAt: new Date().toISOString(),
-    count: players.length,
-    players,
-  };
-
-  setBoundedRosterCache(cleanId, { timestamp: now, payload });
-  return payload;
 }
 
 export async function resolveAthleteIdFromRoster(teamId, { playerId, playerName } = {}) {

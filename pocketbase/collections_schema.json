@@ -1,0 +1,179 @@
+[
+  {
+    "id": "pbc_news_cache_01",
+    "name": "news_cache",
+    "type": "base",
+    "system": false,
+    "listRule": null,
+    "viewRule": null,
+    "createRule": null,
+    "updateRule": null,
+    "deleteRule": null,
+    "fields": [
+      {
+        "name": "team_id",
+        "type": "text",
+        "required": true,
+        "min": 1,
+        "max": 32,
+        "pattern": "^[0-9]+$"
+      },
+      {
+        "name": "club_name",
+        "type": "text",
+        "required": false,
+        "max": 120
+      },
+      {
+        "name": "payload",
+        "type": "json",
+        "required": true,
+        "maxSize": 2000000
+      },
+      {
+        "name": "etag",
+        "type": "text",
+        "required": true,
+        "max": 64
+      },
+      {
+        "name": "cadence_mode",
+        "type": "text",
+        "required": false,
+        "max": 32
+      },
+      {
+        "name": "total_found",
+        "type": "number",
+        "required": false,
+        "min": 0
+      },
+      {
+        "name": "fetched_at",
+        "type": "date",
+        "required": true
+      },
+      {
+        "name": "expires_at",
+        "type": "date",
+        "required": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX `idx_news_cache_team_id` ON `news_cache` (`team_id`)",
+      "CREATE INDEX `idx_news_cache_expires_at` ON `news_cache` (`expires_at`)"
+    ]
+  },
+  {
+    "id": "pbc_og_meta_01",
+    "name": "og_metadata_cache",
+    "type": "base",
+    "system": false,
+    "listRule": null,
+    "viewRule": null,
+    "createRule": null,
+    "updateRule": null,
+    "deleteRule": null,
+    "fields": [
+      {
+        "name": "url_hash",
+        "type": "text",
+        "required": true,
+        "min": 16,
+        "max": 64,
+        "pattern": "^[a-f0-9]+$"
+      },
+      {
+        "name": "source_url",
+        "type": "text",
+        "required": true,
+        "max": 2000
+      },
+      {
+        "name": "real_url",
+        "type": "text",
+        "required": false,
+        "max": 2000
+      },
+      {
+        "name": "image_url",
+        "type": "text",
+        "required": false,
+        "max": 2000
+      },
+      {
+        "name": "resolved_at",
+        "type": "date",
+        "required": true
+      },
+      {
+        "name": "expires_at",
+        "type": "date",
+        "required": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX `idx_og_meta_url_hash` ON `og_metadata_cache` (`url_hash`)",
+      "CREATE INDEX `idx_og_meta_expires_at` ON `og_metadata_cache` (`expires_at`)"
+    ]
+  },
+  {
+    "id": "pbc_club_data_01",
+    "name": "club_data_cache",
+    "type": "base",
+    "system": false,
+    "listRule": null,
+    "viewRule": null,
+    "createRule": null,
+    "updateRule": null,
+    "deleteRule": null,
+    "fields": [
+      {
+        "name": "cache_key",
+        "type": "text",
+        "required": true,
+        "min": 1,
+        "max": 120
+      },
+      {
+        "name": "kind",
+        "type": "text",
+        "required": true,
+        "max": 32
+      },
+      {
+        "name": "team_id",
+        "type": "text",
+        "required": false,
+        "max": 32
+      },
+      {
+        "name": "source",
+        "type": "text",
+        "required": false,
+        "max": 120
+      },
+      {
+        "name": "payload",
+        "type": "json",
+        "required": true,
+        "maxSize": 2000000
+      },
+      {
+        "name": "fetched_at",
+        "type": "date",
+        "required": true
+      },
+      {
+        "name": "expires_at",
+        "type": "date",
+        "required": true
+      }
+    ],
+    "indexes": [
+      "CREATE UNIQUE INDEX `idx_club_data_cache_key` ON `club_data_cache` (`cache_key`)",
+      "CREATE INDEX `idx_club_data_kind` ON `club_data_cache` (`kind`)",
+      "CREATE INDEX `idx_club_data_team_id` ON `club_data_cache` (`team_id`)"
+    ]
+  }
+]

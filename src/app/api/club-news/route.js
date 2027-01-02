@@ -17,6 +17,12 @@ import {
   isRelevantStory,
   findDuplicateClusterIndex,
 } from "../../../lib/newsFeedHelpers";
+import {
+  readNewsCacheL2,
+  writeNewsCacheL2,
+  readOgMetadataL2,
+  writeOgMetadataL2,
+} from "../../../lib/pbCache";
 
 export const dynamic = "force-dynamic";
 
@@ -132,6 +138,13 @@ async function resolveGoogleNewsMetadata(googleRssUrl) {
     return { realUrl: cached.realUrl, imageUrl: cached.imageUrl };
   }
 
+  // Layer 2 (PocketBase): avoid re-scraping publisher pages after server restarts/deploys.
+  const l2Cached = await readOgMetadataL2(googleRssUrl);
+  if (l2Cached && now - l2Cached.ts < OG_CACHE_TTL_MS) {
+    setBoundedMap(ogCache, googleRssUrl, l2Cached, MAX_OG_CACHE_ENTRIES);
+    return { realUrl: l2Cached.realUrl, imageUrl: l2Cached.imageUrl };
+  }
+
   let realUrl = null;
   let imageUrl = null;
 
@@ -195,12 +208,11 @@ async function resolveGoogleNewsMetadata(googleRssUrl) {
     // Best-effort enrichment only; never fail the news feed.
   }
 
-  setBoundedMap(
-    ogCache,
-    googleRssUrl,
-    { realUrl, imageUrl, ts: now },
-    MAX_OG_CACHE_ENTRIES
-  );
+  const entry = { realUrl, imageUrl, ts: now };
+  setBoundedMap(ogCache, googleRssUrl, entry, MAX_OG_CACHE_ENTRIES);
+  if (realUrl || imageUrl) {
+    writeOgMetadataL2(googleRssUrl, entry, OG_CACHE_TTL_MS);
+  }
   return { realUrl, imageUrl };
 }
 
@@ -499,6 +511,7 @@ async function fetchAndCacheClubNews(teamId, club, isMatchdayActive, forceNetwor
 
     const entry = { timestamp: now, etag, payload };
     setBoundedMap(newsCache, teamId, entry, MAX_NEWS_CACHE_ENTRIES);
+    writeNewsCacheL2(teamId, entry, policy.ttlMs);
     return entry;
   })();
 
@@ -561,11 +574,51 @@ export async function GET(request) {
     });
   }
 
+  // Layer 2 (PocketBase) check on cold Layer 1 miss (e.g. after server restart or deploy).
+  if (!cached) {
+    const l2Entry = await readNewsCacheL2(teamId);
+    if (l2Entry?.payload) {
+      const l2Record = {
+        timestamp: l2Entry.timestamp,
+        etag: l2Entry.etag,
+        payload: l2Entry.payload,
+      };
+      setBoundedMap(newsCache, teamId, l2Record, MAX_NEWS_CACHE_ENTRIES);
+      const l2Age = now - l2Record.timestamp;
+      if (l2Age < policy.ttlMs) {
+        return buildJsonResponse(l2Record, policy, {
+          cacheState: "L2_HIT",
+          forceRefresh: false,
+          ifNoneMatch,
+        });
+      }
+      if (l2Age < 6 * 60 * 60 * 1000) {
+        void fetchAndCacheClubNews(teamId, club, isMatchdayActive, false).catch(() => {});
+        return buildJsonResponse(l2Record, policy, {
+          cacheState: "L2_STALE",
+          forceRefresh: false,
+          ifNoneMatch,
+        });
+      }
+    }
+  }
+
   // Cold miss (or expired beyond staleMaxMs): wait for single-flight fetch.
-  const entry = await fetchAndCacheClubNews(teamId, club, isMatchdayActive, false);
-  return buildJsonResponse(entry, policy, {
-    cacheState: "MISS",
-    forceRefresh: false,
-    ifNoneMatch,
-  });
+  try {
+    const entry = await fetchAndCacheClubNews(teamId, club, isMatchdayActive, false);
+    return buildJsonResponse(entry, policy, {
+      cacheState: "MISS",
+      forceRefresh: false,
+      ifNoneMatch,
+    });
+  } catch (err) {
+    if (cached) {
+      return buildJsonResponse(cached, policy, {
+        cacheState: "STALE_FALLBACK",
+        forceRefresh: false,
+        ifNoneMatch,
+      });
+    }
+    throw err;
+  }
 }
