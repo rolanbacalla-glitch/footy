@@ -163,7 +163,7 @@ export default function Footer() {
                     Football Insights is made available strictly for <strong className="text-white">personal, non-commercial use</strong> on an &ldquo;as is&rdquo;, best-efforts basis. Please do not scrape, redistribute, or commercially exploit the app or any third-party feeds surfaced through it.
                   </p>
                   <p>
-                    Match information, statistics, expected goals (xG), On-Ball Value (OBV) views, and recruitment comparisons are provided for informational and analytical interest only—not as betting, financial, or professional advice.
+                    Match information, statistics, expected goals (xG), and squad comparisons are provided for informational and analytical interest only—not as betting, financial, or professional advice.
                   </p>
                   <p>
                     Live scores, fixtures, broadcast details, and standings depend on external feeds and may occasionally be delayed, incomplete, or temporarily unavailable. Please check critical kick-off times and broadcast listings with official club or competition channels.
@@ -183,7 +183,7 @@ export default function Footer() {
                     Club names, crests, and competition titles remain the trademarks and intellectual property of their respective owners and are displayed strictly for non-commercial identification and informational reference. News headlines and summaries link directly to the original publishers, who retain copyright in their reporting.
                   </p>
                   <p>
-                    Live fixtures, standings, club headlines, and player appearance splits come from public sports and news feeds. Optional BBC Radio 5 Live audio is streamed directly from the BBC for personal, non-commercial listening subject to BBC Terms of Use. Certain tactical visuals—including selected xG/OBV models, momentum curves, and illustrative squad benchmarks in Transfer Scout—are modelled estimates rather than official licensed tracking data.
+                    Live fixtures, scores, standings, match statistics, club headlines, and player seasonal splits come from public sports, weather, and news feeds (including ESPN, Fantasy Premier League, and Open-Meteo). Live match telemetry goes live once a fixture kicks off; no placeholder statistics are shown before play begins. Optional BBC Radio 5 Live audio is streamed directly from the BBC for personal, non-commercial listening subject to BBC Terms of Use.
                   </p>
                   <p className="text-xs text-[#8A8D96]">
                     If you are a rights holder and have a concern regarding any badge, feed, or attribution shown here, please contact the site operator

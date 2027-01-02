@@ -25,14 +25,17 @@ function escapeRegExp(str) {
  * Combines momentum curve inflection deltas with goal events when available.
  */
 export function analyzeMomentumShifts(activeMatch, clubShort = "CLB", oppShort = "OPP") {
-  const points = Array.isArray(activeMatch?.momentumPoints) && activeMatch.momentumPoints.length >= 2
-    ? activeMatch.momentumPoints
-    : [];
+  const isLive = Boolean(activeMatch?.type === "LIVE" || activeMatch?.isLive);
+  const isCompleted = activeMatch?.type === "RECENT";
+  if (!isLive && !isCompleted) return [];
+
+  const points =
+    Array.isArray(activeMatch?.momentumPoints) && activeMatch.momentumPoints.length >= 2
+      ? activeMatch.momentumPoints
+      : [];
 
   if (points.length < 2) return [];
 
-  const isLive = activeMatch?.type === "LIVE" || activeMatch?.isLive;
-  const isCompleted = activeMatch?.type === "RECENT";
   const shifts = [];
 
   for (let i = 1; i < points.length; i += 1) {
@@ -46,28 +49,31 @@ export function analyzeMomentumShifts(activeMatch, clubShort = "CLB", oppShort =
     const eventText = curr.event ? String(curr.event).trim() : "";
 
     if (curr.isGoal) {
+      const direction = delta >= 0 ? "up" : "down";
+      const sideLabel = direction === "up" ? clubShort : oppShort;
       shifts.push({
         index: i,
         min: curr.min,
         minLabel,
         delta,
-        direction: "up",
+        direction,
         kind: "goal",
-        title: eventText || `${clubShort} breakthrough`,
-        reason: isCompleted || isLive
-          ? `Goal moment swung momentum ${delta >= 0 ? `+${delta}` : delta} pts toward ${clubShort} around ${minLabel}.`
-          : `Projected peak chance window (+${Math.max(absDelta, 12)} pts) from sustained box pressure around ${minLabel}.`,
+        title: eventText || `${sideLabel} goal`,
+        reason: curr.detail
+          ? curr.detail
+          : `Goal swung match momentum ${delta >= 0 ? `+${delta}` : delta} pts toward ${sideLabel} at ${minLabel}.`,
         priority: absDelta + 40,
       });
       continue;
     }
 
-    if (absDelta >= 18 || /reset|overload|press|control/i.test(eventText)) {
+    if (absDelta >= 15) {
       const direction = delta >= 0 ? "up" : "down";
-      const reason =
-        direction === "up"
-          ? `${clubShort} lifted control by +${absDelta} pts (${prevVal} → ${currVal}) between ${prev.min ?? 0}' and ${minLabel}.`
-          : `${oppShort} pushed ${clubShort} back by ${delta} pts (${prevVal} → ${currVal}) approaching ${minLabel}.`;
+      const reason = curr.detail
+        ? curr.detail
+        : direction === "up"
+        ? `${clubShort} swung momentum by +${absDelta} pts (${prevVal} → ${currVal}) at ${minLabel}.`
+        : `${oppShort} swung momentum by ${delta} pts (${prevVal} → ${currVal}) at ${minLabel}.`;
 
       shifts.push({
         index: i,
@@ -75,30 +81,12 @@ export function analyzeMomentumShifts(activeMatch, clubShort = "CLB", oppShort =
         minLabel,
         delta,
         direction,
-        kind: /reset/i.test(eventText) ? "reset" : direction === "up" ? "surge" : "dip",
-        title: eventText || (direction === "up" ? `${clubShort} spell of pressure` : `${oppShort} counter spell`),
+        kind: direction === "up" ? "surge" : "dip",
+        title: eventText || (direction === "up" ? `${clubShort} key moment` : `${oppShort} key moment`),
         reason,
         priority: absDelta,
       });
     }
-  }
-
-  // Merge real scoring moments if match has recorded scorers not already flagged
-  const scorers = Array.isArray(activeMatch?.homeScorers) ? activeMatch.homeScorers : [];
-  if (scorers.length > 0 && !shifts.some((s) => s.kind === "goal")) {
-    const first = scorers[0];
-    const scorerText = typeof first === "string" ? first : `${first?.player || "Goal"} ${first?.min || ""}`.trim();
-    shifts.unshift({
-      index: Math.max(0, Math.floor(points.length / 2)),
-      min: typeof first === "object" ? first?.min : null,
-      minLabel: typeof first === "object" && first?.min ? `${first.min}` : "Goal",
-      delta: 20,
-      direction: "up",
-      kind: "goal",
-      title: `Goal: ${scorerText}`,
-      reason: `Recorded scoring event shifted match state in ${clubShort}'s favour.`,
-      priority: 99,
-    });
   }
 
   return shifts
@@ -194,36 +182,8 @@ export function computeTransparentRating(player, liveData) {
     };
   }
 
-  // Fallback transparent calculation from Match Centre pitch metrics
-  const obv = Number(player?.obv);
-  const comp = Number(player?.comp);
-  const touches = Number(player?.touches);
-
-  if (Number.isFinite(obv)) {
-    const obvDelta = Number(Math.max(-0.4, Math.min(1.2, obv * 1.1)).toFixed(2));
-    factors.push({ label: "On-Ball Value (OBV)", detail: `${obv >= 0 ? "+" : ""}${obv.toFixed(2)}`, delta: obvDelta });
-  }
-  if (Number.isFinite(comp)) {
-    const compDelta = Number(Math.max(-0.5, Math.min(0.7, (comp - 80) * 0.035)).toFixed(2));
-    if (Math.abs(compDelta) >= 0.05) {
-      factors.push({ label: "Pass completion", detail: `${comp.toFixed(1)}%`, delta: compDelta });
-    }
-  }
-  if (Number.isFinite(touches)) {
-    const touchDelta = Number(Math.max(-0.2, Math.min(0.45, (touches - 45) * 0.01)).toFixed(2));
-    if (Math.abs(touchDelta) >= 0.05) {
-      factors.push({ label: "Ball involvement", detail: `${Math.round(touches)} touches/90`, delta: touchDelta });
-    }
-  }
-
-  const raw = base + factors.reduce((sum, f) => sum + f.delta, 0);
-  return {
-    score: Math.max(5.0, Math.min(9.2, Number(raw.toFixed(1)))),
-    base,
-    mode: "model",
-    sourceLabel: "Modeled from Match Centre pitch telemetry (awaiting live athlete splits)",
-    factors,
-  };
+  // Do not fabricate a rating from placeholder pitch metrics when live seasonal splits are unavailable
+  return null;
 }
 
 /**
@@ -346,72 +306,70 @@ export function explainRoleSimilarity(target, benchmark, axes = [], squadBenchma
 }
 
 /**
- * 5. Browser-local conditional tactical watch alerts.
+ * 5. Browser-local conditional tactical watch alerts (strictly grounded in live match & table feeds).
  */
 export const WATCH_METRIC_OPTIONS = [
-  { id: "xgDiff", label: "xG Net Edge", op: "gte", unit: "", defaultThreshold: 0.5, step: 0.1, min: -2, max: 3 },
-  { id: "ppda", label: "Defensive PPDA", op: "lte", unit: "", defaultThreshold: 8.5, step: 0.5, min: 4, max: 16 },
-  { id: "fieldTilt", label: "Field Tilt %", op: "gte", unit: "%", defaultThreshold: 60, step: 1, min: 30, max: 85 },
-  { id: "regains", label: "Press Regains", op: "gte", unit: "", defaultThreshold: 20, step: 1, min: 5, max: 35 },
-  { id: "clubRank", label: "League Rank", op: "lte", unit: "", defaultThreshold: 4, step: 1, min: 1, max: 20 },
+  { id: "possession", label: "Possession %", op: "gte", unit: "%", defaultThreshold: 55, step: 1, min: 25, max: 85, matchOnly: true },
+  { id: "shots", label: "Total Shots", op: "gte", unit: "", defaultThreshold: 12, step: 1, min: 1, max: 35, matchOnly: true },
+  { id: "shotsOnTarget", label: "Shots on Target", op: "gte", unit: "", defaultThreshold: 5, step: 1, min: 1, max: 20, matchOnly: true },
+  { id: "corners", label: "Corners Won", op: "gte", unit: "", defaultThreshold: 6, step: 1, min: 1, max: 20, matchOnly: true },
+  { id: "clubRank", label: "League Rank", op: "lte", unit: "", defaultThreshold: 4, step: 1, min: 1, max: 20, matchOnly: false },
 ];
 
 export const DEFAULT_WATCH_ALERTS = [
   {
-    id: "default-xg-edge",
-    metric: "xgDiff",
+    id: "default-possession",
+    metric: "possession",
     op: "gte",
-    threshold: 0.5,
+    threshold: 55,
     enabled: true,
   },
   {
-    id: "default-ppda-press",
-    metric: "ppda",
-    op: "lte",
-    threshold: 8.5,
+    id: "default-sot",
+    metric: "shotsOnTarget",
+    op: "gte",
+    threshold: 5,
     enabled: true,
   },
 ];
 
 export function evaluateWatchAlerts(alerts = [], context = {}) {
-  return alerts.map((alert) => {
-    const meta = WATCH_METRIC_OPTIONS.find((m) => m.id === alert.metric);
-    const currentValue = context[alert.metric];
-    const hasValue = typeof currentValue === "number" && Number.isFinite(currentValue);
-    const threshold = Number(alert.threshold);
-    let triggered = false;
+  const validIds = new Set(WATCH_METRIC_OPTIONS.map((m) => m.id));
+  return alerts
+    .filter((alert) => validIds.has(alert.metric))
+    .map((alert) => {
+      const meta = WATCH_METRIC_OPTIONS.find((m) => m.id === alert.metric);
+      const currentValue = context[alert.metric];
+      const hasValue = typeof currentValue === "number" && Number.isFinite(currentValue);
+      const threshold = Number(alert.threshold);
+      let triggered = false;
 
-    if (alert.enabled && hasValue && Number.isFinite(threshold)) {
-      triggered = alert.op === "lte" ? currentValue <= threshold : currentValue >= threshold;
-    }
+      if (alert.enabled && hasValue && Number.isFinite(threshold)) {
+        triggered = alert.op === "lte" ? currentValue <= threshold : currentValue >= threshold;
+      }
 
-    const opSymbol = alert.op === "lte" ? "≤" : "≥";
-    const formattedCurrent = hasValue
-      ? alert.metric === "xgDiff"
-        ? `${currentValue >= 0 ? "+" : ""}${currentValue.toFixed(2)}`
-        : alert.metric === "ppda"
-        ? currentValue.toFixed(1)
-        : alert.metric === "clubRank"
-        ? `#${Math.round(currentValue)}`
-        : `${Math.round(currentValue)}${meta?.unit || ""}`
-      : "—";
+      const opSymbol = alert.op === "lte" ? "≤" : "≥";
+      const formattedCurrent = hasValue
+        ? alert.metric === "clubRank"
+          ? `#${Math.round(currentValue)}`
+          : `${Math.round(currentValue)}${meta?.unit || ""}`
+        : meta?.matchOnly && context.isPreMatch
+        ? "Live at kick-off"
+        : "—";
 
-    const formattedTarget =
-      alert.metric === "xgDiff"
-        ? `${threshold >= 0 ? "+" : ""}${threshold.toFixed(1)}`
-        : alert.metric === "ppda"
-        ? threshold.toFixed(1)
-        : alert.metric === "clubRank"
-        ? `#${Math.round(threshold)}`
-        : `${Math.round(threshold)}${meta?.unit || ""}`;
+      const formattedTarget =
+        alert.metric === "clubRank"
+          ? `#${Math.round(threshold)}`
+          : `${Math.round(threshold)}${meta?.unit || ""}`;
 
-    return {
-      ...alert,
-      label: meta?.label || alert.metric,
-      conditionText: `${opSymbol} ${formattedTarget}`,
-      formattedCurrent,
-      hasValue,
-      triggered,
-    };
-  });
+      return {
+        ...alert,
+        label: meta?.label || alert.metric,
+        conditionText: `${opSymbol} ${formattedTarget}`,
+        formattedCurrent,
+        hasValue,
+        awaitingKickoff: Boolean(meta?.matchOnly && context.isPreMatch && !hasValue),
+        triggered,
+      };
+    });
 }

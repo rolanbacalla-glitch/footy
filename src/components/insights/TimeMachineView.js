@@ -5,197 +5,6 @@ import { ArrowUpRight } from "lucide-react";
 import ClubBadge from "./ClubBadge";
 import { getSeasonLabelForDate } from "../../lib/season";
 
-export const HISTORIC_MATCHES = [
-  {
-    id: "istanbul-2005",
-    title: "2005 Istanbul UCL Final",
-    opponent: "AC Milan",
-    score: "3 – 3 (3 – 2 pens)",
-    date: "25 May 2005",
-    venue: "Atatürk Olympic Stadium",
-    summary:
-      "The Miracle of Istanbul. 3–0 down at half-time, Liverpool staged the greatest comeback in Champions League history with three goals in six furious minutes.",
-    teamXg: 2.15,
-    opponentXg: 2.84,
-    ppda: 11.4,
-    possession: 47,
-    mvp: "Steven Gerrard",
-    topPerformers: [
-      {
-        name: "Steven Gerrard",
-        role: "Captain / CM",
-        obv: 1.42,
-        note: "Catalyst header 54', won penalty 60', shifted to RB",
-      },
-      {
-        name: "Jerzy Dudek",
-        role: "Goalkeeper",
-        obv: 1.28,
-        note: "Double Shevchenko save 118', two penalty stops",
-      },
-      {
-        name: "Vladimír Šmicer",
-        role: "Attacking Mid",
-        obv: 0.88,
-        note: "Long-range strike 56', scored crucial shootout pen",
-      },
-      {
-        name: "Xabi Alonso",
-        role: "Deep Playmaker",
-        obv: 0.74,
-        note: "Rebound penalty conversion 60', dictated tempo",
-      },
-      {
-        name: "Jamie Carragher",
-        role: "Centre Back",
-        obv: 0.69,
-        note: "Heroic cramp-stricken tackles during extra time",
-      },
-    ],
-  },
-  {
-    id: "barca-2019",
-    title: "2019 UCL Semi-Final (4–0)",
-    opponent: "FC Barcelona",
-    score: "4 – 0 (4 – 3 agg)",
-    date: "7 May 2019",
-    venue: "Anfield",
-    summary:
-      "Overcoming a 3–0 first-leg deficit without Salah or Firmino, Anfield witnessed relentless counter-pressing and one of football's most iconic corners.",
-    teamXg: 3.48,
-    opponentXg: 1.12,
-    ppda: 6.8,
-    possession: 56,
-    mvp: "Trent Alexander-Arnold",
-    topPerformers: [
-      {
-        name: "Trent Alexander-Arnold",
-        role: "Right Back",
-        obv: 1.68,
-        note: "Vision for 4th goal corner, 2 assists, 4 key passes",
-      },
-      {
-        name: "Georginio Wijnaldum",
-        role: "Midfielder (Sub)",
-        obv: 1.34,
-        note: "2 goals in 122 seconds off the bench (54', 56')",
-      },
-      {
-        name: "Divock Origi",
-        role: "Forward",
-        obv: 1.22,
-        note: "Opening goal 7', decisive winner 79'",
-      },
-      {
-        name: "Jordan Henderson",
-        role: "Box-to-Box CM",
-        obv: 0.95,
-        note: "Relentless press, created Origi's first goal rebound",
-      },
-      {
-        name: "Alisson Becker",
-        role: "Goalkeeper",
-        obv: 0.85,
-        note: "Five world-class saves preserving the clean sheet",
-      },
-    ],
-  },
-  {
-    id: "madrid-2019",
-    title: "2019 Madrid UCL Final",
-    opponent: "Tottenham Hotspur",
-    score: "2 – 0",
-    date: "1 June 2019",
-    venue: "Estadio Metropolitano",
-    summary:
-      "Liverpool captured their 6th European Cup with disciplined defensive control and clinical transition execution.",
-    teamXg: 1.74,
-    opponentXg: 0.94,
-    ppda: 8.9,
-    possession: 36,
-    mvp: "Virgil van Dijk",
-    topPerformers: [
-      {
-        name: "Virgil van Dijk",
-        role: "Centre Back",
-        obv: 1.38,
-        note: "UEFA Man of the Match, 0 times dribbled past, 100% aerial duels",
-      },
-      {
-        name: "Alisson Becker",
-        role: "Goalkeeper",
-        obv: 1.12,
-        note: "8 crucial saves without spilling a rebound",
-      },
-      {
-        name: "Divock Origi",
-        role: "Forward",
-        obv: 0.81,
-        note: "Decisive left-foot drive into the far corner 87'",
-      },
-      {
-        name: "Mohamed Salah",
-        role: "Right Wing",
-        obv: 0.78,
-        note: "High-pressure penalty converted in minute 2",
-      },
-      {
-        name: "Joel Matip",
-        role: "Centre Back",
-        obv: 0.65,
-        note: "Assist for Origi's sealer, composed back line",
-      },
-    ],
-  },
-  {
-    id: "chelsea-2020",
-    title: "2020 Premier League Coronation",
-    opponent: "Chelsea",
-    score: "5 – 3",
-    date: "22 July 2020",
-    venue: "Anfield",
-    summary:
-      "An electrifying 8-goal thriller crowned by lifting the Premier League trophy on the Kop.",
-    teamXg: 2.82,
-    opponentXg: 2.05,
-    ppda: 9.1,
-    possession: 50,
-    mvp: "Naby Keïta / Alexander-Arnold",
-    topPerformers: [
-      {
-        name: "Trent Alexander-Arnold",
-        role: "Right Back",
-        obv: 1.45,
-        note: "30-yard free-kick, pinpoint assist for Firmino",
-      },
-      {
-        name: "Naby Keïta",
-        role: "Central Mid",
-        obv: 1.18,
-        note: "Long-range strike into the top corner 23'",
-      },
-      {
-        name: "Roberto Firmino",
-        role: "False 9",
-        obv: 0.92,
-        note: "Towering header, supreme link-up play",
-      },
-      {
-        name: "Georginio Wijnaldum",
-        role: "Central Mid",
-        obv: 0.84,
-        note: "Half-volley goal into the roof of the net 38'",
-      },
-      {
-        name: "Alex Oxlade-Chamberlain",
-        role: "Forward (Sub)",
-        obv: 0.76,
-        note: "Swept home rapid counter-attacking 5th goal 84'",
-      },
-    ],
-  },
-];
-
 export default function TimeMachineView({
   selectedClub,
   recentMatches = [],
@@ -211,30 +20,13 @@ export default function TimeMachineView({
   const clubShort = selectedClub?.shortName || activeMatch?.clubShort || "CLB";
 
   const archiveMatches = React.useMemo(() => {
-    const xi = activeMatch?.startingXI || [];
-    const p1 = xi[9] || {
-      name: selectedClub?.captain || "Club Captain",
-      pos: "Forward",
-    };
-    const p2 = xi[7] || {
-      name: `${clubShort} Playmaker`,
-      pos: "Attacking Mid",
-    };
-    const p3 = xi[3] || {
-      name: selectedClub?.captain || "Centre-Back",
-      pos: "Centre Back",
-    };
-    const p4 = xi[5] || { name: `${clubShort} Pivot`, pos: "Central Mid" };
-    const p5 = xi[0] || { name: `${clubShort} Keeper`, pos: "Goalkeeper" };
-
-    // Always surface the most recently played matches first across PL, domestic cups & UEFA
     const sortedRecent = [...(recentMatches || [])]
       .sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0))
       .slice(0, 10);
 
-    const recentArchiveCards = sortedRecent.map((rm, idx) => {
-      const hs = parseInt(rm.homeScore ?? "1", 10);
-      const as = parseInt(rm.awayScore ?? "1", 10);
+    return sortedRecent.map((rm, idx) => {
+      const hs = parseInt(rm.homeScore ?? "0", 10);
+      const as = parseInt(rm.awayScore ?? "0", 10);
       const isHome = Boolean(rm.isHome);
       const selfGoals = isHome ? hs : as;
       const oppGoals = isHome ? as : hs;
@@ -260,60 +52,13 @@ export default function TimeMachineView({
           year: "numeric",
           timeZone: "Europe/London",
         }),
-        venue: rm.venue || selectedClub?.stadium || "Premier League Stadium",
+        venue: rm.venue || selectedClub?.stadium || "Stadium",
         summary: `Official ${getSeasonLabelForDate(rm.date)} ${compLabel} fixture at ${
-          rm.venue || selectedClub?.stadium
-        }. ${clubName} deployed ${selectedClub?.manager}'s ${
-          selectedClub?.formation
-        } system against ${rm.opponent}.`,
-        teamXg: Number(Math.max(0.65, selfGoals * 0.85 + 0.55).toFixed(2)),
-        opponentXg: Number(Math.max(0.45, oppGoals * 0.82 + 0.45).toFixed(2)),
-        ppda: Number((6.8 + idx * 0.4).toFixed(1)),
-        possession: rm.isHome ? 56 : 51,
-        mvp: p1.name,
-        topPerformers: [
-          {
-            name: p1.name,
-            role: p1.pos || "Forward",
-            obv: 1.34,
-            note: `Spearheaded ${clubName}'s final-third transitions and box presence`,
-          },
-          {
-            name: p2.name,
-            role: p2.pos || "Playmaker",
-            obv: 1.18,
-            note: "Dictated half-space tempo and progressive pass creation",
-          },
-          {
-            name: p3.name,
-            role: p3.pos || "Centre Back",
-            obv: 0.96,
-            note: "Commanded defensive line and high-ball recoveries",
-          },
-          {
-            name: p4.name,
-            role: p4.pos || "Midfielder",
-            obv: 0.84,
-            note: "High counter-pressing regains in central zones",
-          },
-          {
-            name: p5.name,
-            role: p5.pos || "Goalkeeper",
-            obv: 0.72,
-            note: "Clean distribution and sweeper-keeper interventions",
-          },
-        ],
+          rm.venue || selectedClub?.stadium || "the match venue"
+        }.`,
       };
     });
-
-    return recentArchiveCards;
-  }, [
-    recentMatches,
-    activeMatch?.startingXI,
-    clubName,
-    clubShort,
-    selectedClub,
-  ]);
+  }, [recentMatches, clubName, selectedClub]);
 
   const [localSelectedMatchId, setLocalSelectedMatchId] = useState(null);
   const activeSelectedId = selectedArchiveMatchId || localSelectedMatchId;
@@ -327,7 +72,6 @@ export default function TimeMachineView({
     archiveMatches[0] ||
     null;
 
-  // Hydrate the selected archived match with real per-match ESPN telemetry when loaded
   const hasHydratedContext = Boolean(
     archiveMatchContext &&
       baseSelectedMatch &&
@@ -335,40 +79,60 @@ export default function TimeMachineView({
   );
 
   const selectedMatch = React.useMemo(() => {
-    if (!hasHydratedContext || !archiveMatchContext) return baseSelectedMatch;
+    if (!baseSelectedMatch) return null;
+    if (!hasHydratedContext || !archiveMatchContext) {
+      return {
+        ...baseSelectedMatch,
+        hydrated: false,
+        possessionSelf: null,
+        possessionOpp: null,
+        shotsSelf: null,
+        shotsOpp: null,
+        sotSelf: null,
+        sotOpp: null,
+        cornersSelf: null,
+        cornersOpp: null,
+        foulsSelf: null,
+        foulsOpp: null,
+        savesSelf: null,
+        savesOpp: null,
+        clubScorers: [],
+        oppScorers: [],
+        mvp: null,
+        topPerformers: [],
+      };
+    }
 
     const isClubHome =
       baseSelectedMatch.isHome ??
       archiveMatchContext.homeTeam?.toLowerCase() === clubName.toLowerCase();
-    const realPossession = archiveMatchContext.liveStats?.possession
-      ? isClubHome
-        ? archiveMatchContext.liveStats.possession[0]
-        : archiveMatchContext.liveStats.possession[1]
-      : baseSelectedMatch.possession;
-    const realShotsSelf = archiveMatchContext.liveStats?.shots
-      ? isClubHome
-        ? archiveMatchContext.liveStats.shots[0]
-        : archiveMatchContext.liveStats.shots[1]
-      : null;
-    const realShotsOpp = archiveMatchContext.liveStats?.shots
-      ? isClubHome
-        ? archiveMatchContext.liveStats.shots[1]
-        : archiveMatchContext.liveStats.shots[0]
-      : null;
-    const realSotSelf = archiveMatchContext.liveStats?.shotsOnTarget
-      ? isClubHome
-        ? archiveMatchContext.liveStats.shotsOnTarget[0]
-        : archiveMatchContext.liveStats.shotsOnTarget[1]
-      : null;
-    const realSotOpp = archiveMatchContext.liveStats?.shotsOnTarget
-      ? isClubHome
-        ? archiveMatchContext.liveStats.shotsOnTarget[1]
-        : archiveMatchContext.liveStats.shotsOnTarget[0]
-      : null;
-    const realTopPerformers =
-      archiveMatchContext.topPerformers?.length > 0
-        ? archiveMatchContext.topPerformers
-        : baseSelectedMatch.topPerformers;
+
+    const pickPair = (pair) => {
+      if (!Array.isArray(pair) || pair.length < 2) return [null, null];
+      const selfVal = isClubHome ? pair[0] : pair[1];
+      const oppVal = isClubHome ? pair[1] : pair[0];
+      return [
+        typeof selfVal === "number" ? selfVal : null,
+        typeof oppVal === "number" ? oppVal : null,
+      ];
+    };
+
+    const [possessionSelf, possessionOpp] = pickPair(
+      archiveMatchContext.liveStats?.possession
+    );
+    const [shotsSelf, shotsOpp] = pickPair(archiveMatchContext.liveStats?.shots);
+    const [sotSelf, sotOpp] = pickPair(
+      archiveMatchContext.liveStats?.shotsOnTarget
+    );
+    const [cornersSelf, cornersOpp] = pickPair(
+      archiveMatchContext.liveStats?.corners
+    );
+    const [foulsSelf, foulsOpp] = pickPair(archiveMatchContext.liveStats?.fouls);
+    const [savesSelf, savesOpp] = pickPair(archiveMatchContext.liveStats?.saves);
+
+    const realTopPerformers = Array.isArray(archiveMatchContext.topPerformers)
+      ? archiveMatchContext.topPerformers
+      : [];
     const realScorers = isClubHome
       ? archiveMatchContext.homeScorers || []
       : archiveMatchContext.awayScorers || [];
@@ -378,26 +142,22 @@ export default function TimeMachineView({
 
     return {
       ...baseSelectedMatch,
-      teamXg:
-        typeof archiveMatchContext.metrics?.teamXg === "number"
-          ? archiveMatchContext.metrics.teamXg
-          : baseSelectedMatch.teamXg,
-      opponentXg:
-        typeof archiveMatchContext.metrics?.opponentXg === "number"
-          ? archiveMatchContext.metrics.opponentXg
-          : baseSelectedMatch.opponentXg,
-      ppda:
-        typeof archiveMatchContext.metrics?.ppda === "number"
-          ? archiveMatchContext.metrics.ppda
-          : baseSelectedMatch.ppda,
-      possession: realPossession,
-      shotsSelf: realShotsSelf,
-      shotsOpp: realShotsOpp,
-      sotSelf: realSotSelf,
-      sotOpp: realSotOpp,
+      hydrated: true,
+      possessionSelf,
+      possessionOpp,
+      shotsSelf,
+      shotsOpp,
+      sotSelf,
+      sotOpp,
+      cornersSelf,
+      cornersOpp,
+      foulsSelf,
+      foulsOpp,
+      savesSelf,
+      savesOpp,
       clubScorers: realScorers,
       oppScorers,
-      mvp: archiveMatchContext.mvp || realTopPerformers[0]?.name || baseSelectedMatch.mvp,
+      mvp: archiveMatchContext.mvp || realTopPerformers[0]?.name || null,
       topPerformers: realTopPerformers,
     };
   }, [baseSelectedMatch, hasHydratedContext, archiveMatchContext, clubName]);
@@ -438,6 +198,13 @@ export default function TimeMachineView({
   }
 
   const selectedOutcomeStyle = getOutcomeStyles(selectedMatch.outcome || "W");
+  const isFetchingSelected = isLoadingContext || !selectedMatch.hydrated;
+  const hasAnyBoxStats =
+    selectedMatch.possessionSelf !== null ||
+    selectedMatch.shotsSelf !== null ||
+    selectedMatch.cornersSelf !== null ||
+    selectedMatch.foulsSelf !== null ||
+    selectedMatch.savesSelf !== null;
 
   return (
     <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
@@ -539,10 +306,15 @@ export default function TimeMachineView({
                         archiveContextByKey && selectedClub?.id
                           ? archiveContextByKey[`${selectedClub.id}:${match.id}`]
                           : null;
-                      const cachedXg = cachedMatch?.metrics?.teamXg;
-                      return typeof cachedXg === "number" ? (
+                      const cachedPoss = cachedMatch?.liveStats?.possession;
+                      const possVal = Array.isArray(cachedPoss)
+                        ? match.isHome
+                          ? cachedPoss[0]
+                          : cachedPoss[1]
+                        : null;
+                      return typeof possVal === "number" ? (
                         <span className="text-[#8A8D96]">
-                          {clubShort} xG {cachedXg.toFixed(2)}
+                          {clubShort} {possVal}% poss
                         </span>
                       ) : (
                         <span className="text-[#8A8D96] truncate">
@@ -575,23 +347,25 @@ export default function TimeMachineView({
           })}
         </div>
 
-        {/* Tactical Reconstruction Card */}
+        {/* Official Match Breakdown Card */}
         <div className="glass-card p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h3 className="font-display text-base font-semibold text-white">
-                Tactical Reconstruction · {selectedMatch.title}
+                Match Breakdown · {selectedMatch.title}
               </h3>
-              {isLoadingContext && (
+              {isFetchingSelected && (
                 <span className="text-[11px] text-[#8A8D96] animate-pulse">
-                  Loading match telemetry…
+                  Loading official match stats…
                 </span>
               )}
             </div>
             <div className="flex items-center gap-3">
-              <span className="text-xs text-[#D2F865] font-medium">
-                MOTM: {isLoadingContext ? "Syncing…" : selectedMatch.mvp}
-              </span>
+              {selectedMatch.mvp && !isFetchingSelected && (
+                <span className="text-xs text-[#D2F865] font-medium">
+                  Top Contributor: {selectedMatch.mvp}
+                </span>
+              )}
               {selectedMatch.isLiveEvent && onOpenInMatchCentre && (
                 <button
                   type="button"
@@ -610,7 +384,7 @@ export default function TimeMachineView({
           </p>
 
           {(selectedMatch.clubScorers?.length > 0 || selectedMatch.oppScorers?.length > 0) && (
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pt-1 border-t border-white/[0.06]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pt-2 border-t border-white/[0.06]">
               {selectedMatch.clubScorers?.length > 0 && (
                 <div className="text-white/90">
                   <span className="text-[#8A8D96] mr-1.5">{clubShort} Goals:</span>
@@ -638,83 +412,135 @@ export default function TimeMachineView({
             </div>
           )}
 
-          <div className="space-y-4 pt-1">
-            <div>
-              <div className="flex justify-between text-xs mb-2 gap-2">
-                <span className="text-[#8A8D96]">Expected Goals (xG)</span>
-                <span className="font-mono text-white tabular-nums">
-                  {clubShort} {selectedMatch.teamXg.toFixed(2)} –{" "}
-                  {selectedMatch.opponentXg.toFixed(2)} {selectedMatch.opponent}
-                  {typeof selectedMatch.selfGoals === "number" && (
-                    <span
-                      className={`ml-2 text-[11px] ${
-                        selectedMatch.selfGoals - selectedMatch.teamXg >= 0
-                          ? "text-[#A7E87A]"
-                          : "text-[#F2858E]"
-                      }`}
-                    >
-                      ({selectedMatch.selfGoals - selectedMatch.teamXg >= 0 ? "+" : ""}
-                      {(selectedMatch.selfGoals - selectedMatch.teamXg).toFixed(2)} G−xG)
+          {isFetchingSelected ? (
+            <div className="space-y-3 pt-2 animate-pulse">
+              <div className="h-2.5 w-full rounded-full bg-white/[0.06]" />
+              <div className="h-2.5 w-full rounded-full bg-white/[0.06]" />
+              <div className="h-4 w-56 rounded bg-white/[0.05]" />
+            </div>
+          ) : hasAnyBoxStats ? (
+            <div className="space-y-4 pt-1">
+              {selectedMatch.possessionSelf !== null && (
+                <div>
+                  <div className="flex justify-between text-xs mb-2">
+                    <span className="text-[#8A8D96]">Possession</span>
+                    <span className="font-mono text-white tabular-nums">
+                      {clubShort} {selectedMatch.possessionSelf}% –{" "}
+                      {selectedMatch.possessionOpp ?? 100 - selectedMatch.possessionSelf}%{" "}
+                      {selectedMatch.opponent}
                     </span>
-                  )}
-                </span>
-              </div>
-              {(() => {
-                const totalXg = selectedMatch.teamXg + selectedMatch.opponentXg;
-                const homePct = totalXg > 0 ? (selectedMatch.teamXg / totalXg) * 100 : 50;
-                const awayPct = totalXg > 0 ? (selectedMatch.opponentXg / totalXg) * 100 : 50;
-                return (
+                  </div>
                   <div className="w-full h-2 bg-white/[0.06] rounded-full overflow-hidden flex">
                     <div
                       className="bg-[#D2F865] h-full transition-all duration-500"
-                      style={{ width: `${homePct}%` }}
+                      style={{ width: `${selectedMatch.possessionSelf}%` }}
                     />
                     <div
                       className="bg-white/25 h-full transition-all duration-500"
-                      style={{ width: `${awayPct}%` }}
+                      style={{
+                        width: `${selectedMatch.possessionOpp ?? 100 - selectedMatch.possessionSelf}%`,
+                      }}
                     />
                   </div>
-                );
-              })()}
-            </div>
+                </div>
+              )}
 
-            <div>
-              <div className="flex justify-between text-xs mb-2">
-                <span className="text-[#8A8D96]">Possession Control</span>
-                <span className="font-mono text-white tabular-nums">
-                  {selectedMatch.possession}%
-                </span>
-              </div>
-              <div className="w-full h-2 bg-white/[0.06] rounded-full overflow-hidden">
-                <div
-                  className="bg-[#637AE0] h-full rounded-full transition-all duration-500"
-                  style={{ width: `${selectedMatch.possession}%` }}
-                />
-              </div>
-            </div>
+              {selectedMatch.shotsSelf !== null && (
+                <div>
+                  <div className="flex justify-between text-xs mb-2 gap-2">
+                    <span className="text-[#8A8D96]">Shots (On Target)</span>
+                    <span className="font-mono text-white tabular-nums">
+                      {clubShort} {selectedMatch.shotsSelf}
+                      {selectedMatch.sotSelf !== null ? ` (${selectedMatch.sotSelf})` : ""} –{" "}
+                      {selectedMatch.shotsOpp ?? 0}
+                      {selectedMatch.sotOpp !== null ? ` (${selectedMatch.sotOpp})` : ""}{" "}
+                      {selectedMatch.opponent}
+                    </span>
+                  </div>
+                  {(() => {
+                    const totalShots =
+                      (selectedMatch.shotsSelf || 0) + (selectedMatch.shotsOpp || 0);
+                    const selfPct =
+                      totalShots > 0 ? ((selectedMatch.shotsSelf || 0) / totalShots) * 100 : 50;
+                    const oppPct = totalShots > 0 ? 100 - selfPct : 50;
+                    return (
+                      <div className="w-full h-2 bg-white/[0.06] rounded-full overflow-hidden flex">
+                        <div
+                          className="bg-[#637AE0] h-full transition-all duration-500"
+                          style={{ width: `${selfPct}%` }}
+                        />
+                        <div
+                          className="bg-white/25 h-full transition-all duration-500"
+                          style={{ width: `${oppPct}%` }}
+                        />
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
 
-            {selectedMatch.shotsSelf !== null && selectedMatch.shotsSelf !== undefined && (
-              <div className="flex items-center justify-between text-xs pt-2 border-t border-white/[0.06] text-[#8A8D96]">
-                <span>Total Shots (On Target)</span>
-                <span className="font-mono text-white tabular-nums">
-                  {clubShort} {selectedMatch.shotsSelf} ({selectedMatch.sotSelf ?? 0}) –{" "}
-                  {selectedMatch.shotsOpp} ({selectedMatch.sotOpp ?? 0}) {selectedMatch.opponent}
-                </span>
-              </div>
-            )}
-          </div>
+              {(selectedMatch.cornersSelf !== null ||
+                selectedMatch.foulsSelf !== null ||
+                selectedMatch.savesSelf !== null) && (
+                <div className="divide-y divide-white/[0.06] pt-1 border-t border-white/[0.06] text-xs">
+                  {selectedMatch.cornersSelf !== null && (
+                    <div className="py-2 flex items-center justify-between text-[#8A8D96]">
+                      <span>Corners</span>
+                      <span className="font-mono text-white tabular-nums">
+                        {clubShort} {selectedMatch.cornersSelf} – {selectedMatch.cornersOpp ?? 0}{" "}
+                        {selectedMatch.opponent}
+                      </span>
+                    </div>
+                  )}
+                  {selectedMatch.savesSelf !== null && (
+                    <div className="py-2 flex items-center justify-between text-[#8A8D96]">
+                      <span>Goalkeeper Saves</span>
+                      <span className="font-mono text-white tabular-nums">
+                        {clubShort} {selectedMatch.savesSelf} – {selectedMatch.savesOpp ?? 0}{" "}
+                        {selectedMatch.opponent}
+                      </span>
+                    </div>
+                  )}
+                  {selectedMatch.foulsSelf !== null && (
+                    <div className="py-2 flex items-center justify-between text-[#8A8D96]">
+                      <span>Fouls Committed</span>
+                      <span className="font-mono text-white tabular-nums">
+                        {clubShort} {selectedMatch.foulsSelf} – {selectedMatch.foulsOpp ?? 0}{" "}
+                        {selectedMatch.opponent}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-[#8A8D96] pt-2 border-t border-white/[0.06]">
+              Detailed boxscore statistics were not published by the public match feed for this
+              fixture.
+            </p>
+          )}
         </div>
       </div>
 
-      {/* Right 4 Cols: OBV Leaderboard */}
+      {/* Right 4 Cols: Match Summary & Recorded Contributors */}
       <div className="xl:col-span-4 space-y-6">
         <div className="glass-card p-5 grid grid-cols-2 divide-x divide-white/[0.07]">
           <div className="pr-4">
             <span className="text-[11px] text-[#8A8D96] block">
-              Defensive PPDA
+              {selectedMatch.possessionSelf !== null
+                ? "Possession"
+                : selectedMatch.shotsSelf !== null
+                ? "Club Shots"
+                : "Match Feed"}
             </span>
             <span className="font-display text-2xl font-light text-[#D2F865] tabular-nums mt-1 block">
-              {selectedMatch.ppda}
+              {isFetchingSelected
+                ? "…"
+                : selectedMatch.possessionSelf !== null
+                ? `${selectedMatch.possessionSelf}%`
+                : selectedMatch.shotsSelf !== null
+                ? selectedMatch.shotsSelf
+                : "FT"}
             </span>
           </div>
           <div className="pl-4">
@@ -735,14 +561,14 @@ export default function TimeMachineView({
         <div className="space-y-3 pt-1">
           <div className="flex items-center justify-between pb-2.5 border-b border-white/[0.08]">
             <h3 className="font-display text-sm font-semibold text-white">
-              On-Ball Value Leaders
+              Recorded Match Contributors
             </h3>
-            <span className="text-[11px] text-[#8A8D96]">Net OBV</span>
+            <span className="text-[11px] text-[#8A8D96]">ESPN Boxscore</span>
           </div>
 
-          {isLoadingContext ? (
+          {isFetchingSelected ? (
             <div className="divide-y divide-white/[0.06]">
-              {[0, 1, 2, 3, 4].map((row) => (
+              {[0, 1, 2, 3].map((row) => (
                 <div key={row} className="py-3 first:pt-0.5 last:pb-0 space-y-1.5 animate-pulse">
                   <div className="flex items-center justify-between gap-2">
                     <div className="h-3.5 w-32 rounded bg-white/[0.08]" />
@@ -753,25 +579,48 @@ export default function TimeMachineView({
                 </div>
               ))}
             </div>
-          ) : (
+          ) : selectedMatch.topPerformers.length > 0 ? (
             <div className="divide-y divide-white/[0.06]">
-              {selectedMatch.topPerformers.map((player, idx) => (
-                <div key={idx} className="py-3 first:pt-0.5 last:pb-0 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-medium text-white">
-                      {idx + 1}. {player.name}
-                    </span>
-                    <span className="font-mono text-xs font-semibold text-[#D2F865] tabular-nums shrink-0">
-                      +{player.obv.toFixed(2)}
-                    </span>
+              {selectedMatch.topPerformers.map((player, idx) => {
+                const shotCount = player.shotsTotal ?? player.shots ?? 0;
+                const badge =
+                  player.goals > 0
+                    ? `${player.goals}G${player.assists > 0 ? ` ${player.assists}A` : ""}`
+                    : player.assists > 0
+                    ? `${player.assists}A`
+                    : player.saves > 0
+                    ? `${player.saves} SV`
+                    : shotCount > 0
+                    ? `${shotCount} Sh`
+                    : null;
+                return (
+                  <div key={`${player.name}-${idx}`} className="py-3 first:pt-0.5 last:pb-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-medium text-white">
+                        {idx + 1}. {player.name}
+                      </span>
+                      {badge && (
+                        <span className="font-mono text-xs font-semibold text-[#D2F865] tabular-nums shrink-0">
+                          {badge}
+                        </span>
+                      )}
+                    </div>
+                    {player.role && (
+                      <div className="text-[11px] text-[#8A8D96]">{player.role}</div>
+                    )}
+                    {player.note && (
+                      <p className="text-xs text-[#B7BAC3]/80 leading-snug">
+                        {player.note}
+                      </p>
+                    )}
                   </div>
-                  <div className="text-[11px] text-[#8A8D96]">{player.role}</div>
-                  <p className="text-xs text-[#B7BAC3]/80 leading-snug">
-                    {player.note}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
+          ) : (
+            <p className="py-4 text-xs text-[#8A8D96]">
+              Individual player boxscore statistics were not published for this match.
+            </p>
           )}
         </div>
       </div>

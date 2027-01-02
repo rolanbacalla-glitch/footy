@@ -2,13 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import TacticalRadarCard from "./TacticalRadarCard";
-import SetPieceModal from "./SetPieceModal";
 import { getTeamManagerInfo } from "../../data/premierLeagueManagers";
 import {
   ChevronDown,
   ChevronUp,
   CloudRain,
-  CornerDownRight,
   Flag,
   HeartPulse,
   History,
@@ -293,7 +291,6 @@ export default function PreMatchPanel({
 }) {
   const [showDetails, setShowDetails] = useState(false);
   const [h2hHomeVenueOnly, setH2hHomeVenueOnly] = useState(false);
-  const [isSetPieceOpen, setIsSetPieceOpen] = useState(false);
 
   const club = selectedClub || getTeamManagerInfo(activeMatch?.teamId || "364") || getTeamManagerInfo("364");
   const pm = activeMatch?.preMatch || {};
@@ -397,9 +394,9 @@ export default function PreMatchPanel({
             <div className="flex items-center gap-2 text-xs font-medium text-white">
               <Target className="w-3.5 h-3.5 text-[#D2F865]" />
               <span>Win Probability</span>
-              {pm.projectedXg && (
+              {pm.recentGoalsAvg && (
                 <span className="text-[#8A8D96] font-normal">
-                  · Forecast xG {pm.projectedXg[0]} – {pm.projectedXg[1]}
+                  · Recent avg goals {pm.recentGoalsAvg[0]} – {pm.recentGoalsAvg[1]}
                 </span>
               )}
             </div>
@@ -575,7 +572,7 @@ export default function PreMatchPanel({
         aria-expanded={showDetails}
         className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-medium text-[#B7BAC3] hover:text-white cursor-pointer transition-colors"
       >
-        {showDetails ? "Hide match context" : "More match context: last 5 results, tactical profile, set pieces, officials"}
+        {showDetails ? "Hide match context" : "More match context: last 5 results, officials, team news"}
         {showDetails ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
       </button>
 
@@ -617,7 +614,7 @@ export default function PreMatchPanel({
             )}
           </Card>
 
-          <Card icon={Flag} title="Match Officials & Set Pieces">
+          <Card icon={Flag} title="Match Officials">
             <div className="text-xs space-y-1.5">
               <div className="flex justify-between gap-2">
                 <span className="text-[#8A8D96]">Referee</span>
@@ -631,17 +628,9 @@ export default function PreMatchPanel({
                   <span className="text-white/85">{pm.officials.var}</span>
                 </div>
               )}
-            </div>
-            <div className="pt-2 border-t border-white/[0.06] flex items-center justify-between">
-              <span className="text-[11px] text-[#8A8D96] font-medium">Set-piece routines</span>
-              <button
-                type="button"
-                onClick={() => setIsSetPieceOpen(true)}
-                className="text-[11px] px-2.5 py-1 rounded-full border border-[#D2F865]/35 bg-[#D2F865]/12 text-[#D2F865] font-medium cursor-pointer hover:bg-[#D2F865]/22 flex items-center gap-1 transition-colors"
-              >
-                <CornerDownRight className="w-3 h-3" />
-                Inspect Routines
-              </button>
+              <p className="text-[11px] text-[#6F727C] pt-1">
+                {officialsSource}
+              </p>
             </div>
           </Card>
 
@@ -824,14 +813,6 @@ export default function PreMatchPanel({
           </div>
         )}
       </div>
-
-      {/* DeepMind TacticAI Set-Piece Modal */}
-      <SetPieceModal
-        isOpen={isSetPieceOpen}
-        onClose={() => setIsSetPieceOpen(false)}
-        activeMatch={activeMatch}
-        selectedClub={club}
-      />
     </div>
   );
 }

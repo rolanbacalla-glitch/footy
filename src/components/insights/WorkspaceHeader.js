@@ -27,15 +27,15 @@ const WORKSPACE_META = {
   },
   "match-archives": {
     title: "Match Archives",
-    subtitle: "Post-match shot maps & historical reconstructions",
+    subtitle: "Recent full-time results, boxscore stats & goal scorers",
   },
   "time-machine": {
     title: "Match Archives",
-    subtitle: "Post-match shot maps & historical reconstructions",
+    subtitle: "Recent full-time results, boxscore stats & goal scorers",
   },
   "transfer-scout": {
-    title: "Transfer Scout",
-    subtitle: "Recruitment radar & pressing profile filters",
+    title: "Squad Comparison",
+    subtitle: "Live ESPN squad directory & Official FPL seasonal comparison",
   },
   fixtures: {
     title: "Club Season Schedule",

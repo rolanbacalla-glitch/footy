@@ -23,7 +23,7 @@ export const NAV_WORKSPACES = [
   { id: "standings", label: "League Table", icon: Trophy },
   { id: "club-news", label: "Club News", icon: Newspaper },
   { id: "match-archives", label: "Match Archives", icon: History },
-  { id: "transfer-scout", label: "Transfer Scout", icon: SlidersHorizontal },
+  { id: "transfer-scout", label: "Squad Comparison", icon: SlidersHorizontal },
 ];
 
 export default function SidebarNav({
@@ -213,7 +213,7 @@ export default function SidebarNav({
                       ? "News"
                       : item.id === "match-archives"
                         ? "Archive"
-                        : "Scout";
+                        : "Compare";
 
             return (
               <button

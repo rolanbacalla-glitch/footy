@@ -216,6 +216,9 @@ export async function GET(request) {
 
     const competitions = [];
 
+    let totalMinutes = 0;
+    let hasRealMinutes = false;
+
     const latestSeasonToken = detectLatestSeasonToken(splits);
 
     for (const split of splits) {
@@ -232,6 +235,14 @@ export async function GET(request) {
       });
 
       const starts = parseIntSafe(statMap.starts);
+      const minsRaw = statMap.minutesPlayed ?? statMap.minutes ?? null;
+      if (minsRaw !== null && minsRaw !== undefined && minsRaw !== "") {
+        const parsedMins = parseIntSafe(minsRaw);
+        if (parsedMins > 0) {
+          totalMinutes += parsedMins;
+          hasRealMinutes = true;
+        }
+      }
       const goals = parseIntSafe(statMap.totalGoals);
       const assists = parseIntSafe(statMap.goalAssists);
       const yellows = parseIntSafe(statMap.yellowCards);
@@ -277,7 +288,12 @@ export async function GET(request) {
       });
     }
 
-    const estimatedMinutes = totalStarts * 82;
+    const fplDataEarly = await fplPromise;
+    const realSeasonMinutes = hasRealMinutes
+      ? totalMinutes
+      : typeof fplDataEarly?.plMinutes === "number" && fplDataEarly.plMinutes > 0
+      ? fplDataEarly.plMinutes
+      : null;
     const shotsOnTargetPct =
       totalShots > 0 ? Math.round((totalShotsOnTarget / totalShots) * 100) : null;
     const goalsPerStart =
@@ -299,7 +315,12 @@ export async function GET(request) {
         ? formatSeasonLabel(latestSeasonToken)
         : getCurrentSeasonLabel(),
       seasonStarts: totalStarts,
-      seasonMinutes: estimatedMinutes,
+      seasonMinutes: realSeasonMinutes,
+      seasonMinutesSource: hasRealMinutes
+        ? "ESPN"
+        : realSeasonMinutes !== null
+        ? "FPL (Premier League)"
+        : null,
       seasonGoals: totalGoals,
       seasonAssists: totalAssists,
       seasonYellows: totalYellows,
@@ -320,11 +341,10 @@ export async function GET(request) {
     };
 
     setBoundedCache(athleteId, { data: liveStats, timestamp: now });
-    const fplData = await fplPromise;
     return NextResponse.json(
       {
         ...liveStats,
-        ...(fplData ? { fpl: fplData } : {}),
+        ...(fplDataEarly ? { fpl: fplDataEarly } : {}),
       },
       {
         headers: {

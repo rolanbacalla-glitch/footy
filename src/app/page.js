@@ -401,7 +401,7 @@ export default function FootballInsightsDashboard() {
   };
 
   const handleResetPreview = () => {
-    setCountdownSeconds(realCountdown ?? 16155);
+    setCountdownSeconds(realCountdown ?? 0);
     setPreviewOffset(null);
   };
 
@@ -553,42 +553,14 @@ export default function FootballInsightsDashboard() {
       selectedCaptain: selectedClub.captain,
       statusText: targetFixture?.statusText || "Matchday Preview",
       expectedShape: `${selectedClub.formation} (${selectedClub.manager})`,
-      keyTacticalBattle: `${selectedClub.captain} orchestrating ${selectedClub.formation} build-up against ${oppInfo.name}`,
-      metrics: {
-        teamXg: 2.18,
-        opponentXg: 1.05,
-        fieldTilt: 64.5,
-        ppda: 7.4,
-        counterPressRegains: 22,
-      },
-      startingXI: [
-        { id: "gk", name: `${selectedClub.shortName} Goalkeeper`, number: 1, pos: "GK", x: 11, y: 34, touches: 44, obv: 0.31, comp: 89 },
-        { id: "rb", name: `${selectedClub.shortName} Right-Back`, number: 2, pos: "RB", x: 28, y: 56, touches: 68, obv: 0.42, comp: 88 },
-        { id: "rcb", name: `${selectedClub.shortName} Stopper`, number: 5, pos: "RCB", x: 24, y: 42, touches: 76, obv: 0.48, comp: 93 },
-        { id: "lcb", name: selectedClub.captain, number: 4, pos: "LCB", x: 24, y: 26, touches: 84, obv: 0.64, comp: 94 },
-        { id: "lb", name: `${selectedClub.shortName} Left-Back`, number: 3, pos: "LB", x: 28, y: 12, touches: 70, obv: 0.44, comp: 87 },
-        { id: "rdm", name: `${selectedClub.shortName} Pivot`, number: 6, pos: "RDM", x: 44, y: 43, touches: 78, obv: 0.52, comp: 91 },
-        { id: "ldm", name: `${selectedClub.shortName} Controller`, number: 8, pos: "LDM", x: 44, y: 25, touches: 74, obv: 0.55, comp: 90 },
-        { id: "cam", name: `${selectedClub.shortName} Playmaker`, number: 10, pos: "CAM", x: 64, y: 34, touches: 66, obv: 0.68, comp: 86 },
-        { id: "rw", name: `${selectedClub.shortName} Right Wing`, number: 7, pos: "RW", x: 76, y: 54, touches: 56, obv: 0.59, comp: 82 },
-        { id: "st", name: `${selectedClub.shortName} Striker`, number: 9, pos: "ST", x: 85, y: 34, touches: 46, obv: 0.72, comp: 80 },
-        { id: "lw", name: `${selectedClub.shortName} Left Wing`, number: 11, pos: "LW", x: 76, y: 14, touches: 58, obv: 0.57, comp: 83 },
-      ],
-      passLinks: [
-        { from: "lcb", to: "rcb", count: 28 },
-        { from: "lcb", to: "lb", count: 22 },
-        { from: "rcb", to: "rb", count: 20 },
-        { from: "lcb", to: "ldm", count: 24 },
-        { from: "rdm", to: "ldm", count: 26 },
-        { from: "rdm", to: "cam", count: 22 },
-        { from: "cam", to: "lw", count: 18 },
-        { from: "cam", to: "rw", count: 19 },
-        { from: "cam", to: "st", count: 15 },
-      ],
-      shots: [
-        { id: "s1", x: 89, y: 34, outcome: "goal", xg: 0.42, xG: 0.42, min: "24'", player: selectedClub.captain },
-        { id: "s2", x: 82, y: 42, outcome: "saved", xg: 0.24, xG: 0.24, min: "51'", player: `${selectedClub.shortName} Playmaker` },
-      ],
+      keyTacticalBattle: null,
+      isLoadingContext: true,
+      metrics: null,
+      liveStats: null,
+      momentumPoints: [],
+      startingXI: [],
+      passLinks: [],
+      shots: [],
     };
   })();
 

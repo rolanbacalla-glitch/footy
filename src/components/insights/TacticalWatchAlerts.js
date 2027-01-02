@@ -8,7 +8,7 @@ import {
   evaluateWatchAlerts,
 } from "../../lib/tacticalInsights";
 
-const STORAGE_PREFIX = "fi_watch_alerts_v1_";
+const STORAGE_PREFIX = "fi_watch_alerts_v2_";
 const MAX_ALERTS = 8;
 
 function loadSavedAlerts(clubId) {
@@ -18,7 +18,7 @@ function loadSavedAlerts(clubId) {
     if (!raw) return DEFAULT_WATCH_ALERTS;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return DEFAULT_WATCH_ALERTS;
-    return parsed
+    const valid = parsed
       .filter(
         (a) =>
           a &&
@@ -27,6 +27,7 @@ function loadSavedAlerts(clubId) {
           Number.isFinite(Number(a.threshold))
       )
       .slice(0, MAX_ALERTS);
+    return valid.length > 0 ? valid : DEFAULT_WATCH_ALERTS;
   } catch {
     return DEFAULT_WATCH_ALERTS;
   }
@@ -35,8 +36,8 @@ function loadSavedAlerts(clubId) {
 export default function TacticalWatchAlerts({ clubId = "364", clubShort = "LIV", context }) {
   const [expanded, setExpanded] = useState(false);
   const [alertsByClub, setAlertsByClub] = useState({});
-  const [newMetric, setNewMetric] = useState("fieldTilt");
-  const [newThreshold, setNewThreshold] = useState("60");
+  const [newMetric, setNewMetric] = useState("possession");
+  const [newThreshold, setNewThreshold] = useState("55");
 
   // Hydrate club-specific alerts from localStorage lazily on mount / club change
   useEffect(() => {
@@ -69,6 +70,7 @@ export default function TacticalWatchAlerts({ clubId = "364", clubShort = "LIV",
   );
 
   const triggeredCount = evaluated.filter((a) => a.triggered).length;
+  const awaitingCount = evaluated.filter((a) => a.enabled && a.awaitingKickoff).length;
 
   const handleMetricChange = (metricId) => {
     setNewMetric(metricId);
@@ -128,22 +130,28 @@ export default function TacticalWatchAlerts({ clubId = "364", clubShort = "LIV",
           />
           <div className="min-w-0">
             <span className="text-[13px] font-medium text-white block truncate">
-              {clubShort} Tactical Watch Alerts
+              {clubShort} Match Watch Alerts
             </span>
             <span className="text-[11px] text-[#7D808B] block truncate tabular-nums">
               {triggeredCount > 0
-                ? `${triggeredCount} of ${evaluated.length} conditions triggered right now · Saved on this device`
+                ? `${triggeredCount} of ${evaluated.length} conditions triggered · Saved on this device`
+                : awaitingCount > 0 && awaitingCount === evaluated.filter((a) => a.enabled).length
+                ? `${awaitingCount} watch ${awaitingCount === 1 ? "rule" : "rules"} armed · Goes live once the game starts`
                 : `Monitoring ${evaluated.length} local condition${evaluated.length === 1 ? "" : "s"} · Saved on this device`}
             </span>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">
-          {triggeredCount > 0 && (
+          {triggeredCount > 0 ? (
             <span className="font-mono text-xs font-semibold text-[#D2F865] tabular-nums">
               {triggeredCount} active
             </span>
-          )}
+          ) : awaitingCount > 0 ? (
+            <span className="font-mono text-[11px] text-[#8A8D96] tabular-nums">
+              Pre-match
+            </span>
+          ) : null}
           {expanded ? (
             <ChevronUp className="w-4 h-4 text-[#8A8D96]" />
           ) : (
@@ -182,7 +190,9 @@ export default function TacticalWatchAlerts({ clubId = "364", clubShort = "LIV",
                         {alert.label} {alert.conditionText}
                       </span>
                       <span className="text-[11px] font-mono text-[#7D808B] tabular-nums">
-                        Current: {alert.formattedCurrent}
+                        {alert.awaitingKickoff
+                          ? "Goes live at kick-off"
+                          : `Current: ${alert.formattedCurrent}`}
                       </span>
                     </div>
                   </div>
@@ -201,6 +211,8 @@ export default function TacticalWatchAlerts({ clubId = "364", clubShort = "LIV",
                         ? "Paused"
                         : alert.triggered
                         ? "Triggered"
+                        : alert.awaitingKickoff
+                        ? "Armed"
                         : "Watching"}
                     </span>
                     <button
